@@ -1,0 +1,18 @@
+{
+  "name": "Petora — Marketplace",
+  "short_name": "Petora",
+  "description": "Subscription-based marketplace for pets, birds, ornamental fish, aquatic plants, and specialized transport.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F8F3",
+  "theme_color": "#145A37",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}
+
