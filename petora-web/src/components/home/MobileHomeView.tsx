@@ -257,7 +257,7 @@ export default function MobileHomeView({ listings, isLoading, onEnquire }: Mobil
       <div className="px-4 pt-5 pb-3">
 
         {/* Section Header */}
-        <div className="flex items-center justify-between px-1 mb-3.5">
+        <div className="flex items-center justify-between px-1 mb-2.5">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#126840] animate-pulse" />
             <h2 className="font-display font-black text-sm text-[#0C4E33] tracking-tight">
@@ -274,15 +274,15 @@ export default function MobileHomeView({ listings, isLoading, onEnquire }: Mobil
         </div>
 
         {/* Single-Line Horizontal Scrollable Squircle Cards (4 visible per row) */}
-        <div className="flex items-start gap-3 sm:gap-4 overflow-x-auto scrollbar-none pb-1.5 snap-x snap-mandatory">
+        <div className="flex items-start gap-3 sm:gap-4 overflow-x-auto scrollbar-none pt-1 pb-2 snap-x snap-mandatory">
           {EXPLORE_ARCH_CATEGORIES.map((cat) => (
             <Link
               key={cat.name}
               href={cat.href}
               className="w-[calc((100%-2.25rem)/4)] sm:w-[calc((100%-3rem)/4)] flex-shrink-0 snap-start flex flex-col items-center group active:scale-95 transition-transform duration-200"
             >
-              <div className="w-full aspect-square rounded-[24px] bg-white p-[3px] ring-1 ring-black/[0.06] shadow-[0_8px_18px_-6px_rgba(12,78,51,0.16)]">
-                <div className="w-full h-full rounded-[21px] overflow-hidden">
+              <div className="w-full aspect-square rounded-[24px] bg-white p-[3px] border border-[#D8E5D4] shadow-[0_6px_14px_-5px_rgba(12,78,51,0.16)]">
+                <div className="w-full h-full rounded-[20px] overflow-hidden">
                   <img
                     src={cat.image}
                     alt={cat.name}
