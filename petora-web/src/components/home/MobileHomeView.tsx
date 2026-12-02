@@ -155,7 +155,7 @@ export default function MobileHomeView({ listings, isLoading, onEnquire }: Mobil
             href="/explore?category=PETS"
             className="py-2.5 px-1 flex flex-col items-center justify-center hover:bg-white/[0.06] active:bg-white/10 transition-colors group"
           >
-            <span className="font-display font-black text-[15px] text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
+            <span className="text-[15px] font-normal text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
               {categoryCounts.PETS}
             </span>
             <span className="mt-1.5 flex items-center gap-1 text-[10.5px] font-semibold text-white/80 leading-none tracking-tight">
@@ -169,7 +169,7 @@ export default function MobileHomeView({ listings, isLoading, onEnquire }: Mobil
             href="/explore?category=BIRDS"
             className="py-2.5 px-1 flex flex-col items-center justify-center hover:bg-white/[0.06] active:bg-white/10 transition-colors group"
           >
-            <span className="font-display font-black text-[15px] text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
+            <span className="text-[15px] font-normal text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
               {categoryCounts.BIRDS}
             </span>
             <span className="mt-1.5 flex items-center gap-1 text-[10.5px] font-semibold text-white/80 leading-none tracking-tight">
@@ -183,7 +183,7 @@ export default function MobileHomeView({ listings, isLoading, onEnquire }: Mobil
             href="/explore?category=AQUATICS"
             className="py-2.5 px-1 flex flex-col items-center justify-center hover:bg-white/[0.06] active:bg-white/10 transition-colors group"
           >
-            <span className="font-display font-black text-[15px] text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
+            <span className="text-[15px] font-normal text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
               {categoryCounts.AQUATICS}
             </span>
             <span className="mt-1.5 flex items-center gap-1 text-[10.5px] font-semibold text-white/80 leading-none tracking-tight">
@@ -197,7 +197,7 @@ export default function MobileHomeView({ listings, isLoading, onEnquire }: Mobil
             href="/explore?category=PLANTS"
             className="py-2.5 px-1 flex flex-col items-center justify-center hover:bg-white/[0.06] active:bg-white/10 transition-colors group"
           >
-            <span className="font-display font-black text-[15px] text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
+            <span className="text-[15px] font-normal text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
               {categoryCounts.PLANTS}
             </span>
             <span className="mt-1.5 flex items-center gap-1 text-[10.5px] font-semibold text-white/80 leading-none tracking-tight">
