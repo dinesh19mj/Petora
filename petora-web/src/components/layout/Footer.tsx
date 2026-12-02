@@ -8,10 +8,16 @@ import { ShieldCheck, Dog, Feather, FishSymbol, Leaf } from "lucide-react";
 export default function Footer() {
   const pathname = usePathname();
   const hideMobileFooter = 
+    pathname === "/" ||
     pathname?.startsWith("/seller") || 
     pathname?.startsWith("/account") || 
     pathname?.startsWith("/auth") ||
-    pathname?.startsWith("/explore");
+    pathname?.startsWith("/explore") ||
+    pathname?.startsWith("/listings") ||
+    pathname?.startsWith("/report") ||
+    pathname?.startsWith("/delivery") ||
+    pathname?.startsWith("/about") ||
+    pathname?.startsWith("/admin");
 
   return (
     <footer className={`${hideMobileFooter ? "hidden lg:block" : ""} bg-petora-forest-dark text-white border-t border-white/10 pt-6 lg:pt-16 pb-32 lg:pb-12`}>
@@ -201,7 +207,7 @@ export default function Footer() {
               </h4>
               <ul className="space-y-2 text-sm text-white/80">
                 <li>
-                  <Link href="/seller/onboarding" className="hover:text-white transition-colors font-semibold text-petora-gold">
+                  <Link href="/auth/register?role=SELLER" className="hover:text-white transition-colors font-semibold text-petora-gold">
                     Become a Verified Seller
                   </Link>
                 </li>

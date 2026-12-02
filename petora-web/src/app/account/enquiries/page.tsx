@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { 
   MessageSquareCheck, 
@@ -16,9 +16,13 @@ import {
   Sparkles,
   Copy,
   Info,
-  Calendar
+  Calendar,
+  Unlock,
+  X,
+  ArrowUpRight
 } from "lucide-react";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
+import { fetchMyEnquiries } from "@/lib/api/enquiries";
 import { formatCurrency, formatDate, generateWhatsAppLink } from "@/lib/utils";
 import toast from "react-hot-toast";
 
@@ -40,50 +44,41 @@ interface CustomerEnquiry {
 export default function CustomerEnquiriesPage() {
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<"ALL" | "UNLOCKED" | "BOOKINGS" | "COMPLETED">("ALL");
+  const [enquiries, setEnquiries] = useState<CustomerEnquiry[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const [enquiries] = useState<CustomerEnquiry[]>([
-    {
-      id: "ENQ-771",
-      listingId: "list-1",
-      listingTitle: "KCI Registered Golden Retriever Puppies (Champion Lineage)",
-      listingImage: "https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=400&q=80",
-      listingPrice: 32000,
-      sellerBusinessName: "Royal Paws Kennel",
-      sellerPhone: "+91 98450 78910",
-      sellerWhatsApp: "919845078910",
-      quantity: 1,
-      status: "CONTACT_UNLOCKED",
-      submittedAt: "2026-11-10T11:30:00Z",
-    },
-    {
-      id: "ENQ-772",
-      listingId: "list-2",
-      listingTitle: "High Grade German Blue Diamond Discus (3.5 - 4.0 Inches)",
-      listingImage: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=400&q=80",
-      listingPrice: 3500,
-      sellerBusinessName: "AquaZenith Discus Hatchery",
-      sellerPhone: "+91 97890 33445",
-      sellerWhatsApp: "919789033445",
-      quantity: 4,
-      status: "BOOKING_REQUESTED",
-      submittedAt: "2026-11-08T15:20:00Z",
-      bookingAgreedPrice: 14000,
-    },
-    {
-      id: "ENQ-773",
-      listingId: "list-3",
-      listingTitle: "Hand-Reared Sun Conure Pair (DNA Tested & Closed Ring)",
-      listingImage: "https://images.unsplash.com/photo-1552728089-57bdde30beb3?auto=format&fit=crop&w=400&q=80",
-      listingPrice: 22000,
-      sellerBusinessName: "Rainbow Aviaries",
-      sellerPhone: "+91 99001 55667",
-      sellerWhatsApp: "919900155667",
-      quantity: 2,
-      status: "COMPLETED",
-      submittedAt: "2026-11-04T09:15:00Z",
-      bookingAgreedPrice: 21000,
-    },
-  ]);
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    fetchMyEnquiries()
+      .then((rows) => {
+        if (!active) return;
+        const mapped: CustomerEnquiry[] = rows.map((row) => ({
+          id: row.enquiryCode || `ENQ-${row.id}`,
+          listingId: row.listingUuid || String(row.listingId),
+          listingTitle: row.listingTitle,
+          listingImage: row.listingImage || "/showcase/golden.jpg",
+          listingPrice: Number(row.listingPrice) || 0,
+          sellerBusinessName: row.sellerBusinessName,
+          sellerPhone: row.sellerPhone || "Verified Seller",
+          sellerWhatsApp: row.sellerWhatsApp || "",
+          quantity: row.quantity || 1,
+          status: row.status,
+          submittedAt: row.submittedAt || new Date().toISOString(),
+          bookingAgreedPrice: row.agreedPrice != null ? Number(row.agreedPrice) : undefined,
+        }));
+        setEnquiries(mapped);
+      })
+      .catch(() => {
+        if (active) setEnquiries([]);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredEnquiries = useMemo(() => {
     return enquiries.filter((item) => {
@@ -110,183 +105,275 @@ export default function CustomerEnquiriesPage() {
     <div className="min-h-screen bg-background">
       
       {/* ========================================================================= */}
-      {/* MOBILE VIEW (block lg:hidden) - Modern App-like Buyer Enquiries Hub       */}
+      {/* MOBILE VIEW (block lg:hidden) - Stylish App-Native Buyer Enquiries Hub    */}
       {/* ========================================================================= */}
-      <div className="block lg:hidden px-3.5 pt-3 pb-32 space-y-3.5 bg-[#F8FAF6] min-h-screen">
+      <div className="block lg:hidden px-3.5 pt-3 pb-32 space-y-4 bg-[#F6F8F3] min-h-screen">
         
-        {/* Header Hero Card */}
-        <div className="bg-gradient-to-br from-[#07351F] via-[#0C4E33] to-[#0A3D28] rounded-[28px] p-5 text-white shadow-xl relative overflow-hidden border border-white/10">
-          {/* Subtle Ambient Glow */}
-          <div className="absolute -top-12 -right-12 w-36 h-36 bg-[#B5F456]/20 rounded-full blur-2xl pointer-events-none" />
+        {/* VIP Buyer Access Hero Card */}
+        <div className="bg-gradient-to-br from-[#062B1A] via-[#0B472E] to-[#0E593A] rounded-[28px] p-4 sm:p-5 text-white shadow-[0_18px_40px_-12px_rgba(6,43,26,0.5)] relative overflow-hidden ring-1 ring-inset ring-white/15">
+          
+          {/* Ambient Glow Orbs */}
+          <div className="absolute -top-14 -right-12 w-40 h-40 bg-[#B5F456]/20 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-16 -left-10 w-36 h-36 bg-[#04A3E7]/15 rounded-full blur-3xl pointer-events-none" />
 
-          {/* Top Badge */}
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[10px] font-bold text-[#B5F456] mb-2.5 shadow-xs">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Buyer Enquiries Hub • Direct Access</span>
+          {/* Top Bar: Live Pill + Quick Explore Link */}
+          <div className="flex items-center justify-between gap-2 mb-3.5 relative z-10">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-md border border-[#B5F456]/30 text-[10px] font-extrabold tracking-wide text-[#B5F456] uppercase">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#B5F456] animate-pulse" />
+              <span>Direct Buyer Access</span>
+            </div>
+
+            <Link
+              href="/explore"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-[10.5px] font-bold text-white/90 active:scale-95 transition-all"
+            >
+              <span>Explore</span>
+              <ArrowUpRight className="w-3 h-3 text-[#B5F456]" />
+            </Link>
           </div>
 
-          <h1 className="font-serif text-2xl font-black text-white leading-tight">
-            Unlocked Contacts
-          </h1>
-          <p className="text-white/80 text-xs mt-1 leading-relaxed">
-            Direct WhatsApp &amp; phone contacts for verified breeders and nurseries remain permanently unlocked for your account.
-          </p>
+          {/* Identity Header with Unlocked Emblem */}
+          <div className="flex items-center gap-3.5 mb-4 relative z-10">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#B5F456] to-[#65C431] text-[#062B1A] flex items-center justify-center shadow-[0_6px_16px_rgba(181,244,86,0.3)] ring-2 ring-white/20 shrink-0">
+              <Unlock className="w-5.5 h-5.5 stroke-[2.5]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="font-display text-xl font-black text-white leading-tight tracking-tight">
+                Unlocked Contacts
+              </h1>
+              <p className="text-white/75 text-[11px] mt-0.5 leading-snug">
+                Verified seller phones &amp; WhatsApp lines stay permanently unlocked here.
+              </p>
+            </div>
+          </div>
 
-          {/* Quick Stats Pill Strip */}
-          <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/15 text-center">
-            <div className="p-2 rounded-xl bg-white/10 backdrop-blur-md">
-              <div className="text-base font-black text-[#B5F456]">{enquiries.length}</div>
-              <div className="text-[10px] text-white/70">Unlocked Sellers</div>
+          {/* Glassmorphic Quick Stats Deck */}
+          <div className="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-black/25 backdrop-blur-md border border-white/10 text-center relative z-10">
+            <div className="py-1 px-1.5 rounded-xl bg-white/[0.06]">
+              <div className="font-display text-base font-black text-[#B5F456] leading-none">
+                {enquiries.length}
+              </div>
+              <div className="text-[9.5px] font-semibold text-white/70 mt-1">
+                Unlocked
+              </div>
             </div>
-            <div className="p-2 rounded-xl bg-white/10 backdrop-blur-md">
-              <div className="text-base font-black text-white">₹0</div>
-              <div className="text-[10px] text-white/70">Commission</div>
+            <div className="py-1 px-1.5 rounded-xl bg-white/[0.06]">
+              <div className="font-display text-base font-black text-amber-300 leading-none">
+                {enquiries.filter(e => e.status === "BOOKING_REQUESTED").length}
+              </div>
+              <div className="text-[9.5px] font-semibold text-white/70 mt-1">
+                Bookings
+              </div>
             </div>
-            <div className="p-2 rounded-xl bg-white/10 backdrop-blur-md">
-              <div className="text-base font-black text-[#B5F456]">100%</div>
-              <div className="text-[10px] text-white/70">Direct Connect</div>
+            <div className="py-1 px-1.5 rounded-xl bg-white/[0.06]">
+              <div className="font-display text-base font-black text-white leading-none">
+                ₹0
+              </div>
+              <div className="text-[9.5px] font-semibold text-white/70 mt-1">
+                Commission
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Search Bar */}
+        {/* Floating Pill Search Bar */}
         <div className="relative">
+          <div className="w-7 h-7 rounded-full bg-[#EBF7F0] text-[#0C4E33] flex items-center justify-center absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none">
+            <Search className="w-3.5 h-3.5 stroke-[2.4]" />
+          </div>
           <input
             type="text"
-            placeholder="Search enquiries, breeders, or pets..."
+            placeholder="Search breeders, pets, or enquiry ID..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-white border border-[#E3ECE0] text-xs font-semibold text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0C4E33] shadow-xs"
+            className="w-full pl-11 pr-9 py-2.5 rounded-full bg-white border border-[#DCE8D8] text-xs font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0C4E33] shadow-[0_6px_18px_-8px_rgba(7,53,31,0.08)] transition-all"
           />
-          <Search className="w-3.5 h-3.5 text-emerald-800/70 absolute left-3 top-1/2 -translate-y-1/2" />
-        </div>
-
-        {/* Tab Filter Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none -mx-3.5 px-3.5 text-xs">
-          {[
-            { id: "ALL", label: `All (${enquiries.length})` },
-            { id: "UNLOCKED", label: `Direct Chat (${enquiries.filter(e => e.status === "CONTACT_UNLOCKED").length})` },
-            { id: "BOOKINGS", label: `Bookings (${enquiries.filter(e => e.status === "BOOKING_REQUESTED").length})` },
-            { id: "COMPLETED", label: `Completed (${enquiries.filter(e => e.status === "COMPLETED").length})` },
-          ].map((tab) => (
+          {search && (
             <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all whitespace-nowrap shrink-0 border ${
-                activeTab === tab.id
-                  ? "bg-[#07351F] text-white border-[#07351F] shadow-xs"
-                  : "bg-white text-gray-600 border-[#E5EDE3] hover:bg-gray-50"
-              }`}
+              type="button"
+              onClick={() => setSearch("")}
+              className="w-6 h-6 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2"
             >
-              {tab.label}
+              <X className="w-3.5 h-3.5" />
             </button>
-          ))}
+          )}
         </div>
 
-        {/* Enquiries Feed Cards */}
+        {/* High-Contrast Filter Rail */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none -mx-3.5 px-3.5">
+          {[
+            { id: "ALL", label: "All", count: enquiries.length },
+            { id: "UNLOCKED", label: "Direct Chat", count: enquiries.filter(e => e.status === "CONTACT_UNLOCKED").length },
+            { id: "BOOKINGS", label: "Bookings", count: enquiries.filter(e => e.status === "BOOKING_REQUESTED").length },
+            { id: "COMPLETED", label: "Completed", count: enquiries.filter(e => e.status === "COMPLETED").length },
+          ].map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[11px] font-extrabold transition-all whitespace-nowrap shrink-0 border ${
+                  isActive
+                    ? "bg-[#062B1A] text-[#B5F456] border-[#062B1A] shadow-sm"
+                    : "bg-white text-gray-600 border-[#E2EBE0] hover:border-emerald-300"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-black ${
+                  isActive ? "bg-white/15 text-white" : "bg-gray-100 text-gray-500"
+                }`}>
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Enquiries Contact Pass Feed */}
         {filteredEnquiries.length > 0 ? (
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {filteredEnquiries.map((item) => {
               const whatsappUrl = generateWhatsAppLink(
                 item.sellerWhatsApp,
                 `Hi ${item.sellerBusinessName}, I am following up on my Petora enquiry (${item.id}) for "${item.listingTitle}".`
               );
 
+              const isCompleted = item.status === "COMPLETED";
+              const isBooking = item.status === "BOOKING_REQUESTED";
+
               return (
                 <div
                   key={item.id}
-                  className="bg-white rounded-2xl border border-[#E3ECE0] p-4 shadow-2xs space-y-3.5 relative overflow-hidden"
+                  className="bg-white rounded-[26px] border border-[#E2EBE0] p-4 shadow-[0_8px_24px_-10px_rgba(7,53,31,0.08)] space-y-3.5 relative overflow-hidden"
                 >
-                  {/* Card Top: Seller & Status */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-xs text-gray-900 flex items-center gap-1">
-                        {item.sellerBusinessName}
+                  {/* Status Top Gradient Accent Strip */}
+                  <div className={`absolute top-0 inset-x-0 h-1 ${
+                    isCompleted
+                      ? "bg-gradient-to-r from-emerald-500 to-[#B5F456]"
+                      : isBooking
+                        ? "bg-gradient-to-r from-amber-400 to-orange-500"
+                        : "bg-gradient-to-r from-[#0C4E33] to-[#25D366]"
+                  }`} />
+
+                  {/* Card Header: Seller Identity + Status Pill */}
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-display font-extrabold text-xs text-gray-900 flex items-center gap-1 truncate">
                         <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span className="truncate">{item.sellerBusinessName}</span>
                       </span>
-                      <span className="text-[10px] text-gray-400 font-mono bg-gray-100 px-1.5 py-0.5 rounded-md">
+                      <span className="text-[9.5px] text-gray-500 font-mono font-bold bg-gray-100 px-1.5 py-0.5 rounded-md shrink-0">
                         {item.id}
                       </span>
                     </div>
 
-                    {/* Status Badge */}
                     <span
-                      className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold tracking-wider uppercase ${
-                        item.status === "COMPLETED"
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-extrabold tracking-wider uppercase shrink-0 ${
+                        isCompleted
                           ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                          : item.status === "BOOKING_REQUESTED"
-                          ? "bg-amber-50 text-amber-800 border border-amber-200"
-                          : "bg-[#EBF7F0] text-[#0C4E33] border border-emerald-200"
+                          : isBooking
+                            ? "bg-amber-50 text-amber-800 border border-amber-200"
+                            : "bg-[#EBF7F0] text-[#0C4E33] border border-emerald-200/80"
                       }`}
                     >
-                      {item.status.replace(/_/g, " ")}
+                      <span className={`w-1.5 h-1.5 rounded-full ${
+                        isCompleted ? "bg-emerald-500" : isBooking ? "bg-amber-500" : "bg-[#16A34A]"
+                      }`} />
+                      {item.status === "CONTACT_UNLOCKED"
+                        ? "Unlocked"
+                        : item.status === "BOOKING_REQUESTED"
+                          ? "Booking"
+                          : "Completed"}
                     </span>
                   </div>
 
-                  {/* Product Details Section */}
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={item.listingImage}
-                      alt={item.listingTitle}
-                      className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-100 bg-gray-50"
-                      loading="lazy"
-                    />
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <Link href={`/listings/${item.listingId}`} className="block group">
-                        <h3 className="font-bold text-xs text-gray-900 leading-snug line-clamp-2 group-hover:text-[#0C4E33]">
+                  {/* Product Showcase Row */}
+                  <Link href={`/listings/${item.listingId}`} className="flex items-center gap-3 group">
+                    <div className="w-[70px] h-[70px] rounded-2xl overflow-hidden shrink-0 border border-[#E3ECE0] bg-gray-50 shadow-2xs relative">
+                      <img
+                        src={item.listingImage}
+                        alt={item.listingTitle}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        loading="lazy"
+                      />
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex items-start justify-between gap-1">
+                        <h3 className="font-display font-bold text-xs text-gray-900 leading-snug line-clamp-2 group-hover:text-[#0C4E33] transition-colors">
                           {item.listingTitle}
                         </h3>
-                      </Link>
-                      <div className="flex items-center gap-2 text-[11px]">
-                        <span className="font-black text-[#07351F]">
+                        <ChevronRight className="w-3.5 h-3.5 text-gray-300 group-hover:text-[#0C4E33] shrink-0 mt-0.5 transition-colors" />
+                      </div>
+
+                      <div className="flex items-center flex-wrap gap-1.5">
+                        <span className="font-display font-black text-sm text-[#062B1A]">
                           {formatCurrency(item.listingPrice)}
                         </span>
-                        <span className="text-gray-400">•</span>
-                        <span className="text-gray-500 font-medium">Qty: {item.quantity}</span>
-                        <span className="text-gray-400">•</span>
-                        <span className="text-gray-400 text-[10px] flex items-center gap-0.5">
-                          <Clock className="w-2.5 h-2.5" />
+                        {item.bookingAgreedPrice && (
+                          <span className="text-[9.5px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-1.5 py-0.5 rounded-md">
+                            Agreed: {formatCurrency(item.bookingAgreedPrice)}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 text-[10px] text-gray-500 font-medium">
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#F4F8F2] text-[#0C4E33] font-bold">
+                          Qty: {item.quantity}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-gray-400">
+                          <Clock className="w-3 h-3" />
                           {formatDate(item.submittedAt)}
                         </span>
                       </div>
                     </div>
+                  </Link>
+
+                  {/* Unlocked Contact Vault Strip */}
+                  <div className="p-2.5 rounded-2xl bg-[#F4F8F2] border border-[#E1EDE0] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-xl bg-[#0C4E33]/10 text-[#0C4E33] flex items-center justify-center shrink-0">
+                        <Phone className="w-3.5 h-3.5 stroke-[2.4]" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[9.5px] font-bold uppercase tracking-wider text-gray-400 leading-none">
+                          Direct Seller Line
+                        </div>
+                        <div className="font-mono font-extrabold text-xs text-[#062B1A] mt-0.5 truncate">
+                          {item.sellerPhone}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleCopyPhone(item.sellerPhone)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-gray-50 border border-[#DCE8D8] text-[10.5px] font-bold text-[#0C4E33] shadow-2xs active:scale-95 transition-all shrink-0"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copy</span>
+                    </button>
                   </div>
 
-                  {/* Unlocked Contact Box */}
-                  <div className="p-3 rounded-xl bg-[#F6FAF4] border border-[#DEEADE] space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[11px] font-semibold text-gray-600">
-                        Unlocked Seller Phone:
-                      </span>
-                      <button
-                        onClick={() => handleCopyPhone(item.sellerPhone)}
-                        className="text-[11px] font-mono font-bold text-[#07351F] flex items-center gap-1 hover:underline"
-                      >
-                        <span>{item.sellerPhone}</span>
-                        <Copy className="w-3 h-3 text-gray-400" />
-                      </button>
-                    </div>
+                  {/* Dual Tactile Action Buttons */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2.5 px-3 rounded-2xl bg-gradient-to-r from-[#25D366] to-[#1DB954] hover:brightness-105 active:scale-[0.98] text-white font-display font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-[0_6px_16px_-4px_rgba(37,211,102,0.45)] transition-all"
+                    >
+                      <MessageCircle className="w-4 h-4 fill-white" />
+                      <span>WhatsApp</span>
+                    </a>
 
-                    {/* Action Buttons: WhatsApp & Call */}
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      <a
-                        href={whatsappUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="py-2.5 px-3 rounded-xl bg-[#25D366] hover:bg-[#20ba59] active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-transform"
-                      >
-                        <MessageCircle className="w-4 h-4 fill-white" />
-                        <span>Chat WhatsApp</span>
-                      </a>
-
-                      <a
-                        href={`tel:${item.sellerPhone}`}
-                        className="py-2.5 px-3 rounded-xl bg-[#07351F] hover:bg-[#052616] active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-transform"
-                      >
-                        <Phone className="w-3.5 h-3.5" />
-                        <span>Call Breeder</span>
-                      </a>
-                    </div>
+                    <a
+                      href={`tel:${item.sellerPhone}`}
+                      className="py-2.5 px-3 rounded-2xl bg-gradient-to-r from-[#062B1A] to-[#0C4E33] hover:brightness-110 active:scale-[0.98] text-[#B5F456] font-display font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-[0_6px_16px_-4px_rgba(6,43,26,0.3)] transition-all"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>Call Seller</span>
+                    </a>
                   </div>
 
                 </div>
@@ -294,31 +381,38 @@ export default function CustomerEnquiriesPage() {
             })}
           </div>
         ) : (
-          /* Empty Search / Filter State */
-          <div className="bg-white rounded-3xl border border-[#E8EFE5] p-8 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-800 flex items-center justify-center mx-auto">
-              <MessageSquareCheck className="w-6 h-6" />
+          /* Stylish Empty State */
+          <div className="bg-white rounded-[28px] border border-[#E2EBE0] p-8 text-center space-y-3 shadow-2xs">
+            <div className="w-14 h-14 rounded-2xl bg-[#EBF7F0] text-[#0C4E33] flex items-center justify-center mx-auto">
+              <MessageSquareCheck className="w-7 h-7" />
             </div>
-            <h3 className="font-bold text-base text-gray-900">No enquiries found</h3>
-            <p className="text-xs text-gray-500 max-w-xs mx-auto">
-              You haven&apos;t enquired with any sellers matching this filter yet. Browse verified listings to unlock contacts.
-            </p>
+            <div className="space-y-1">
+              <h3 className="font-display font-black text-base text-gray-900">No enquiries found</h3>
+              <p className="text-xs text-gray-500 max-w-xs mx-auto leading-relaxed">
+                You haven&apos;t unlocked any sellers matching this filter yet. Explore verified listings to connect directly.
+              </p>
+            </div>
             <Link
               href="/explore"
-              className="inline-flex px-5 py-2.5 rounded-xl bg-[#07351F] text-white text-xs font-bold shadow-sm"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-[#062B1A] to-[#0C4E33] text-[#B5F456] text-xs font-extrabold shadow-sm active:scale-95 transition-all"
             >
-              Explore Listings
+              <span>Explore Listings</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         )}
 
-        {/* Safety & Compliance Tip Card */}
-        <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex items-start gap-2.5 text-xs text-amber-900">
-          <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+        {/* Pet Parent Safety Shield Card */}
+        <div className="p-4 rounded-[24px] bg-gradient-to-br from-amber-50 via-amber-50/70 to-orange-50/50 border border-amber-200/80 flex items-start gap-3">
+          <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-700 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
           <div className="space-y-0.5">
-            <div className="font-bold text-[11px] text-amber-950">Safety Reminder for Pet Parents</div>
-            <p className="text-[10px] text-amber-800/90 leading-relaxed">
-              Always request a live video call to inspect puppies, birds, or live aquatics and check vaccination records before finalizing transport.
+            <div className="font-display font-extrabold text-xs text-amber-950">
+              Pet Parent Safety Checklist
+            </div>
+            <p className="text-[11px] text-amber-900/85 leading-relaxed">
+              Always request a live video call to inspect puppies, birds, or live aquatics and verify vaccination records before finalizing pickup or transport.
             </p>
           </div>
         </div>

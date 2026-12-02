@@ -1,6 +1,9 @@
 import axios from "axios";
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_GATEWAY_URL || "http://localhost:5050";
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_GATEWAY_URL ||
+  process.env.NEXT_PUBLIC_AUTH_API_URL ||
+  "";
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -46,8 +49,9 @@ apiClient.interceptors.response.use(
       const refreshToken = localStorage.getItem("petora_refresh_token");
       if (refreshToken) {
         try {
-          const res = await axios.post(`${API_BASE_URL}/api/v1/auth/token/refresh`, { refreshToken });
-          const newAccessToken = res.data.accessToken;
+          const res = await axios.post(`${API_BASE_URL}/api/auth/refresh`, { refreshToken });
+          const newAccessToken = res.data?.data?.accessToken || res.data?.accessToken;
+          if (!newAccessToken) throw new Error("Missing access token");
           localStorage.setItem("petora_access_token", newAccessToken);
           originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
           return apiClient(originalRequest);

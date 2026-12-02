@@ -1,4 +1,4 @@
-export type UserRole = "USER" | "PLATFORM_ADMIN" | "PLATFORM_SUPPORT";
+export type UserRole = "USER" | "SELLER" | "PLATFORM_ADMIN" | "PLATFORM_SUPPORT";
 export type BusinessRole = "BUSINESS_OWNER" | "BUSINESS_MANAGER" | "LISTING_MANAGER" | "REPORT_VIEWER";
 
 export interface User {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,67 +14,16 @@ import {
   Users,
   Star,
   TrendingUp,
-  Sparkles
+  Sparkles,
+  Megaphone
 } from "lucide-react";
 import { TopLeftLeaves } from "@/components/common/LeafDecorations";
-
-const AD_PRODUCTS = [
-  {
-    id: "ad-1",
-    title: "Exotic Red Dragon Betta Pair",
-    category: "Aquatics",
-    price: "₹1,800",
-    seller: "AquaReef Hatcheries",
-    city: "Chennai, TN",
-    image: "/showcase/betta-fish.jpg",
-    badge: "Verified Breeder",
-    link: "/explore?category=AQUATICS",
-  },
-  {
-    id: "ad-2",
-    title: "Champion Golden Retriever Puppy",
-    category: "Pets",
-    price: "₹24,000",
-    seller: "Royal Paws Kennel",
-    city: "Bangalore, KA",
-    image: "/showcase/golden.jpg",
-    badge: "KCI Certified",
-    link: "/explore?category=PETS",
-  },
-  {
-    id: "ad-3",
-    title: "Hand-Tamed Scarlet Macaw (Pair)",
-    category: "Birds",
-    price: "₹65,000",
-    seller: "Avian Wings Aviary",
-    city: "Kochi, KL",
-    image: "/showcase/macaw.jpg",
-    badge: "Closed Ringed",
-    link: "/explore?category=BIRDS",
-  },
-  {
-    id: "ad-4",
-    title: "Ocellaris Clownfish Breeding Pair",
-    category: "Marine",
-    price: "₹2,900",
-    seller: "Coral Reefs India",
-    city: "Goa, GA",
-    image: "/showcase/clownfish.jpg",
-    badge: "Tank Bred",
-    link: "/explore?category=AQUATICS",
-  },
-  {
-    id: "ad-5",
-    title: "Sacred Lotus Rare Aquatic Flora",
-    category: "Plants",
-    price: "₹850",
-    seller: "GreenPetal Nursery",
-    city: "Kolkata, WB",
-    image: "/showcase/lotus.jpg",
-    badge: "Organic Flora",
-    link: "/explore?category=PLANTS",
-  },
-];
+import {
+  fetchPublicActiveAds,
+  trackAdClick,
+  trackAdImpression,
+  AdvertisementDto
+} from "@/lib/api/ads";
 
 export default function ExactHeroSection() {
   const router = useRouter();
@@ -82,14 +31,47 @@ export default function ExactHeroSection() {
   const [selectedCity, setSelectedCity] = useState("ALL");
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [isAdPaused, setIsAdPaused] = useState(false);
+  const [liveAds, setLiveAds] = useState<AdvertisementDto[]>([]);
+  const [rotationMs, setRotationMs] = useState(4500);
+  const trackedImpressions = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (isAdPaused) return;
+    let active = true;
+    fetchPublicActiveAds("HERO_BANNER")
+      .then((res) => {
+        if (!active) return;
+        setLiveAds(res.ads ?? []);
+        setCurrentAdIndex(0);
+        if (res.rotationIntervalSec && res.rotationIntervalSec >= 2) {
+          setRotationMs(res.rotationIntervalSec * 1000);
+        }
+      })
+      .catch(() => {
+        if (active) setLiveAds([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const totalSlides = liveAds.length;
+
+  useEffect(() => {
+    if (isAdPaused || totalSlides <= 1) return;
     const interval = setInterval(() => {
-      setCurrentAdIndex((prev) => (prev + 1) % AD_PRODUCTS.length);
-    }, 3800);
+      setCurrentAdIndex((prev) => (prev + 1) % totalSlides);
+    }, rotationMs);
     return () => clearInterval(interval);
-  }, [isAdPaused]);
+  }, [isAdPaused, totalSlides, rotationMs]);
+
+  const activeLiveAd = liveAds.length > 0 ? liveAds[currentAdIndex % liveAds.length] : null;
+
+  useEffect(() => {
+    if (!activeLiveAd) return;
+    if (trackedImpressions.current.has(activeLiveAd.adUuid)) return;
+    trackedImpressions.current.add(activeLiveAd.adUuid);
+    trackAdImpression(activeLiveAd.adUuid);
+  }, [activeLiveAd]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,7 +100,7 @@ export default function ExactHeroSection() {
               1. LEFT GREEN CARD: Complete Discovery Platform (3 cols)
              ======================================================== */}
           <div className="lg:col-span-3 bg-gradient-to-b from-[#07351F] via-[#0C4E33] to-[#126840] rounded-[28px] sm:rounded-[32px] p-6 sm:p-7 text-white flex flex-col justify-between shadow-[0_12px_35px_-10px_rgba(12,78,51,0.35)] relative overflow-hidden min-h-[380px]">
-            
+
             {/* Ambient Lighting Orbs */}
             <div className="absolute -top-10 -right-10 w-40 h-40 bg-[#B5F456]/15 rounded-full blur-3xl pointer-events-none" />
             <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-[#04A3E7]/15 rounded-full blur-3xl pointer-events-none" />
@@ -143,7 +125,7 @@ export default function ExactHeroSection() {
 
             {/* Middle Block: 3 Frosted Feature Tiles with Rich Padding */}
             <div className="space-y-3 py-3 relative z-10">
-              
+
               {/* Feature 1: Verified Sellers */}
               <div className="bg-white/[0.09] hover:bg-white/[0.14] border border-white/15 backdrop-blur-md rounded-[20px] p-3 flex items-center gap-3 shadow-xs transition-all group">
                 <div className="w-9 h-9 rounded-xl bg-[#B5F456]/20 border border-[#B5F456]/30 text-[#B5F456] flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform shadow-2xs">
@@ -331,8 +313,8 @@ export default function ExactHeroSection() {
               <div className="relative flex-shrink-0">
                 <div className="w-48 h-48 sm:w-56 sm:h-56 lg:w-60 lg:h-60 rounded-[32px] p-1.5 border-2 border-[#75BA15] shadow-[0_10px_30px_rgba(117,186,21,0.25)] relative overflow-hidden bg-black/5 group">
                   <img
-                    src="/showcase/betta-fish.jpg"
-                    alt="Exotic Betta Fish"
+                    src="/hero/petora.png"
+                    alt="Petora"
                     className="w-full h-full object-cover object-center rounded-[26px] group-hover:scale-108 transition-transform duration-700 ease-out"
                   />
                   {/* Subtle inner glass highlight */}
@@ -351,7 +333,7 @@ export default function ExactHeroSection() {
 
             {/* Top Card: Are You a Seller? */}
             <Link
-              href="/seller/onboarding"
+              href="/auth/register?role=SELLER"
               className="bg-gradient-to-r from-[#EFF7E7] to-[#E3F2D4] border border-[#D5EAC4] rounded-[24px] p-5 shadow-2xs hover:shadow-sm transition-all flex items-center justify-between gap-3 group"
             >
               <div className="flex items-center gap-3.5">
@@ -374,7 +356,7 @@ export default function ExactHeroSection() {
             </Link>
 
             {/* Bottom Card: Sponsored Products Auto-Scrolling Advertisement */}
-            <div 
+            <div
               onMouseEnter={() => setIsAdPaused(true)}
               onMouseLeave={() => setIsAdPaused(false)}
               className="bg-white rounded-[24px] p-4 border border-[#E7EFE4] shadow-xs flex flex-col justify-between flex-1 relative overflow-hidden group"
@@ -387,94 +369,118 @@ export default function ExactHeroSection() {
                 </div>
 
                 {/* Micro Carousel Navigation Arrows */}
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentAdIndex((prev) => (prev - 1 + AD_PRODUCTS.length) % AD_PRODUCTS.length)}
-                    className="w-5 h-5 rounded-full bg-gray-100 hover:bg-[#EAF5E5] hover:text-[#0C4E33] text-gray-500 flex items-center justify-center transition-colors text-xs font-bold"
-                    aria-label="Previous advertisement"
-                  >
-                    ‹
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentAdIndex((prev) => (prev + 1) % AD_PRODUCTS.length)}
-                    className="w-5 h-5 rounded-full bg-gray-100 hover:bg-[#EAF5E5] hover:text-[#0C4E33] text-gray-500 flex items-center justify-center transition-colors text-xs font-bold"
-                    aria-label="Next advertisement"
-                  >
-                    ›
-                  </button>
-                </div>
+                {totalSlides > 1 && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setCurrentAdIndex((prev) => (prev - 1 + totalSlides) % totalSlides)}
+                      className="w-5 h-5 rounded-full bg-gray-100 hover:bg-[#EAF5E5] hover:text-[#0C4E33] text-gray-500 flex items-center justify-center transition-colors text-xs font-bold cursor-pointer"
+                      aria-label="Previous advertisement"
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentAdIndex((prev) => (prev + 1) % totalSlides)}
+                      className="w-5 h-5 rounded-full bg-gray-100 hover:bg-[#EAF5E5] hover:text-[#0C4E33] text-gray-500 flex items-center justify-center transition-colors text-xs font-bold cursor-pointer"
+                      aria-label="Next advertisement"
+                    >
+                      ›
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {/* Active Product Ad Content */}
-              <Link 
-                href={AD_PRODUCTS[currentAdIndex].link}
-                className="flex-1 flex flex-col justify-between group/ad active:scale-[0.99] transition-all"
-              >
-                {/* Product Image Frame */}
-                <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden bg-gray-100 shadow-2xs">
-                  <img
-                    key={AD_PRODUCTS[currentAdIndex].id}
-                    src={AD_PRODUCTS[currentAdIndex].image}
-                    alt={AD_PRODUCTS[currentAdIndex].title}
-                    className="w-full h-full object-cover object-center group-hover/ad:scale-105 transition-transform duration-500"
-                  />
-                  {/* Category Pill on top left */}
-                  <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white text-[9px] font-extrabold uppercase tracking-wide">
-                    {AD_PRODUCTS[currentAdIndex].category}
-                  </div>
+              {/* Active Product Ad Content (Live Booked Ad or Fallback Showcase) */}
+              {activeLiveAd ? (() => {
+                const targetHref =
+                  activeLiveAd.targetType === "LISTING" && activeLiveAd.targetListingUuid
+                    ? `/listings/${activeLiveAd.targetListingUuid}`
+                    : activeLiveAd.targetUrl || "/explore";
+                const isExternal =
+                  activeLiveAd.targetType === "EXTERNAL_URL" && /^https?:\/\//i.test(targetHref);
 
-                  {/* Trust Badge on top right */}
-                  <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#0C4E33]/85 backdrop-blur-md text-[#B5F456] text-[8.5px] font-extrabold border border-[#B5F456]/30">
-                    {AD_PRODUCTS[currentAdIndex].badge}
-                  </div>
-                </div>
-
-                {/* Details Row */}
-                <div className="pt-2 space-y-0.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-display font-extrabold text-xs text-gray-900 group-hover/ad:text-[#0C4E33] transition-colors truncate">
-                      {AD_PRODUCTS[currentAdIndex].title}
-                    </h4>
-                    <span className="font-display font-black text-xs text-[#0C4E33] flex-shrink-0">
-                      {AD_PRODUCTS[currentAdIndex].price}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[10px] text-gray-500 font-medium">
-                    <span className="truncate">{AD_PRODUCTS[currentAdIndex].seller}</span>
-                    <span className="flex-shrink-0 text-gray-400 font-semibold">{AD_PRODUCTS[currentAdIndex].city}</span>
-                  </div>
-                </div>
-
-                {/* Bottom CTA & Progress Dots */}
-                <div className="pt-1.5 mt-1 border-t border-gray-100 flex items-center justify-between">
-                  {/* Slide Indicators */}
-                  <div className="flex items-center gap-1">
-                    {AD_PRODUCTS.map((_, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setCurrentAdIndex(idx);
-                        }}
-                        className={`h-1.5 rounded-full transition-all ${
-                          idx === currentAdIndex ? "w-4 bg-[#0C4E33]" : "w-1.5 bg-gray-200 hover:bg-gray-400"
-                        }`}
-                        aria-label={`Go to ad ${idx + 1}`}
+                const inner = (
+                  <>
+                    {/* Ad Image Frame */}
+                    <div className="relative aspect-[16/9] w-full rounded-2xl overflow-hidden bg-gray-100 shadow-2xs">
+                      <img
+                        key={activeLiveAd.adUuid}
+                        src={activeLiveAd.imageUrl}
+                        alt={activeLiveAd.headline}
+                        className="w-full h-full object-cover object-center group-hover/ad:scale-105 transition-transform duration-500"
                       />
-                    ))}
-                  </div>
+                      <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#0C4E33]/85 backdrop-blur-md text-[#B5F456] text-[8.5px] font-extrabold border border-[#B5F456]/30">
+                        Sponsored
+                      </div>
+                    </div>
 
-                  {/* Enquire CTA */}
-                  <span className="text-[10.5px] font-extrabold text-[#0C4E33] group-hover/ad:translate-x-0.5 transition-transform flex items-center gap-1">
-                    <span>View Listing</span>
+                    {/* Details Row */}
+                    <div className="pt-2 space-y-0.5">
+                      <h4 className="font-display font-extrabold text-xs text-gray-900 group-hover/ad:text-[#0C4E33] transition-colors truncate">
+                        {activeLiveAd.headline}
+                      </h4>
+                      <p className="text-[10.5px] text-gray-500 font-medium line-clamp-1">
+                        {activeLiveAd.subtitle}
+                      </p>
+                      {activeLiveAd.sellerBusinessName && (
+                        <div className="text-[10px] text-gray-400 font-semibold truncate">
+                          by {activeLiveAd.sellerBusinessName}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Bottom CTA */}
+                    <div className="pt-1.5 mt-1 border-t border-gray-100 flex items-center justify-end">
+                      <span className="text-[10.5px] font-extrabold text-[#0C4E33] group-hover/ad:translate-x-0.5 transition-transform flex items-center gap-1">
+                        <span>{activeLiveAd.ctaLabel || "View Offer"}</span>
+                        <ArrowRight className="w-3 h-3 stroke-[2.5]" />
+                      </span>
+                    </div>
+                  </>
+                );
+
+                return isExternal ? (
+                  <a
+                    href={targetHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => trackAdClick(activeLiveAd.adUuid)}
+                    className="flex-1 flex flex-col justify-between group/ad active:scale-[0.99] transition-all"
+                  >
+                    {inner}
+                  </a>
+                ) : (
+                  <Link
+                    href={targetHref}
+                    onClick={() => trackAdClick(activeLiveAd.adUuid)}
+                    className="flex-1 flex flex-col justify-between group/ad active:scale-[0.99] transition-all"
+                  >
+                    {inner}
+                  </Link>
+                );
+              })() : (
+                <Link
+                  href="/seller/ads"
+                  className="flex-1 flex flex-col items-center justify-center text-center gap-3 rounded-2xl bg-gradient-to-br from-[#F4FAF3] via-white to-[#EAF5E5] border border-dashed border-[#CBE3C3] p-5 group/ad hover:border-[#0C4E33]/50 transition-all"
+                >
+                  <div className="w-11 h-11 rounded-2xl bg-[#062B1A] text-[#B5F456] flex items-center justify-center shadow-xs group-hover/ad:scale-105 transition-transform">
+                    <Megaphone className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="font-display font-black text-sm text-[#062B1A]">
+                      Spotlight Your Store Here
+                    </h4>
+                    <p className="text-[11px] text-gray-500 font-medium leading-relaxed max-w-[200px]">
+                      Promote your pets, birds, or aquatics right on the Petora Home page.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#062B1A] text-[#B5F456] font-display font-black text-[10.5px] group-hover/ad:translate-x-0.5 transition-transform">
+                    <span>Book Spotlight Ad</span>
                     <ArrowRight className="w-3 h-3 stroke-[2.5]" />
                   </span>
-                </div>
-              </Link>
+                </Link>
+              )}
             </div>
 
           </div>

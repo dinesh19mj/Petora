@@ -2,21 +2,22 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { 
-  Lock, 
-  Mail, 
-  ArrowRight, 
-  ShieldCheck, 
-  Sparkles, 
-  Eye, 
-  EyeOff, 
-  CheckCircle2, 
+import {
+  Lock,
+  Phone,
+  ArrowRight,
+  ShieldCheck,
+  Sparkles,
+  Eye,
+  EyeOff,
+  CheckCircle2,
   Star,
   Store,
   BadgeCheck
 } from "lucide-react";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import { useAuthStore } from "@/stores/authStore";
+import { loginAccount, extractApiErrorMessage } from "@/lib/api/auth";
 import toast from "react-hot-toast";
 
 export default function LoginPage() {
@@ -28,101 +29,132 @@ export default function LoginPage() {
 
   const { setAuth } = useAuthStore();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanPhone = identifier.replace(/[^\d]/g, "");
+    if (cleanPhone.length < 10 || !password) {
+      toast.error("Please enter a valid 10-digit mobile number and password.");
+      return;
+    }
+    const fullPhone =
+      cleanPhone.length === 10
+        ? `+91${cleanPhone}`
+        : `+${cleanPhone}`;
+
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-      // Mock authenticated user and token
-      const mockUser = {
-        id: "usr-1",
-        uuid: "550e8400-e29b-41d4-a716-446655440000",
-        email: identifier.includes("@") ? identifier : `${identifier}@petora.in`,
-        fullName: "Dinesh Kumar",
-        role: "USER" as const,
+    try {
+      const res = await loginAccount({
+        phone: fullPhone,
+        password,
+      });
+
+      const authData = res.data;
+      if (!authData?.accessToken) {
+        throw new Error(res.message || "Login failed. Please try again.");
+      }
+
+      if (typeof window !== "undefined" && authData.refreshToken) {
+        localStorage.setItem("petora_refresh_token", authData.refreshToken);
+      }
+
+      const isSeller = authData.role === "SELLER" || Boolean(authData.businessName);
+      const loggedInUser = {
+        id: String(authData.userId),
+        uuid: authData.userUuid,
+        email: authData.email || "",
+        phone: authData.phone || fullPhone,
+        fullName: authData.fullName || "Petora User",
+        role: (authData.role === "PLATFORM_ADMIN" || authData.role === "PLATFORM_SUPER_ADMIN"
+          ? "PLATFORM_ADMIN"
+          : isSeller
+            ? "SELLER"
+            : "USER") as "USER" | "SELLER" | "PLATFORM_ADMIN",
         createdAt: new Date().toISOString(),
       };
-      const mockBusiness = {
-        id: "biz-1",
-        businessUuid: "770e8400-e29b-41d4-a716-446655440001",
-        ownerUserUuid: mockUser.uuid,
-        businessName: "Royal Paws Kennel & Aviary",
-        slug: "royal-paws",
-        businessType: "BREEDER" as const,
-        description: "KCI registered ethical breeder",
-        verificationStatus: "VERIFIED" as const,
-        isActive: true,
-      };
 
-      setAuth(mockUser, "mock-jwt-token-petora", [mockBusiness]);
-      toast.success("Successfully logged in! Welcome to Petora.");
-      window.location.href = "/";
-    }, 700);
+      const resolvedBusinessName = authData.businessName || `${loggedInUser.fullName}'s Storefront`;
+
+      const businesses = isSeller
+        ? [
+            {
+              id: `biz-${authData.userId}`,
+              businessUuid: authData.userUuid,
+              ownerUserUuid: authData.userUuid,
+              businessName: resolvedBusinessName,
+              slug: resolvedBusinessName
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/(^-|-$)/g, ""),
+              businessType: "BREEDER" as const,
+              description: "Verified storefront on Petora",
+              verificationStatus: "VERIFIED" as const,
+              isActive: true,
+            },
+          ]
+        : [];
+
+      setAuth(loggedInUser, authData.accessToken, businesses);
+      toast.success(res.message || "Successfully logged in! Welcome back to Petora.");
+      window.location.href =
+        loggedInUser.role === "PLATFORM_ADMIN"
+          ? "/account/profile"
+          : isSeller
+          ? "/seller/dashboard"
+          : "/";
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Invalid phone number or password."));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleQuickDemoFill = () => {
-    setIdentifier("dinesh@petora.in");
+    setIdentifier("9845012345");
     setPassword("Petora@2026");
     toast("Demo credentials filled!", { icon: "✨" });
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#F7F9F3] via-[#F4F7F0] to-[#EEF4EB]">
-      
+
       {/* ========================================================================= */}
-      {/* MOBILE VIEW (block lg:hidden) - Simple, Clean & Nice Mobile Login         */}
+      {/* MOBILE VIEW (block lg:hidden) - Clean, Fresh & Redesigned Mobile Login    */}
       {/* ========================================================================= */}
-      <div className="block lg:hidden px-4 pt-6 pb-28 min-h-[calc(100vh-64px)] flex flex-col justify-center max-w-sm mx-auto space-y-4">
-        
-        {/* Mobile Header Branding */}
-        <div className="text-center space-y-1">
-          <Link href="/" className="inline-flex items-center gap-2 mb-1">
-            <div className="w-9 h-9 rounded-xl bg-[#07351F] flex items-center justify-center text-white font-serif font-black text-xl shadow-md">
-              P
-            </div>
-            <span className="font-serif font-black text-2xl tracking-tight text-[#07351F]">
-              PETORA
-            </span>
-          </Link>
-          <h1 className="text-xl font-black text-gray-900 tracking-tight">
+      <div className="block lg:hidden px-4 pt-4 pb-28 min-h-[calc(100vh-64px)] flex flex-col justify-center max-w-sm mx-auto space-y-4">
+
+        {/* Mobile Header - Clean & Focused without duplicate logo */}
+        <div className="text-center space-y-1.5 pt-1">
+          <h1 className="text-2xl font-black text-gray-900 tracking-tight font-serif">
             Welcome Back 👋
           </h1>
-          <p className="text-xs text-gray-500">
-            Sign in to access your direct enquiries and listings
-          </p>
         </div>
 
-        {/* Mobile Clean Card */}
+        {/* Mobile Login Card */}
         <div className="bg-white rounded-3xl border border-[#E3ECE0] shadow-sm p-5 space-y-4">
-          
-          {/* Quick Demo Fill button */}
-          <button
-            type="button"
-            onClick={handleQuickDemoFill}
-            className="w-full py-2 px-3 rounded-xl bg-[#F0F7ED] border border-[#DEEADE] text-emerald-800 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Fill Demo Credentials</span>
-          </button>
 
           {/* Form */}
           <form onSubmit={handleLogin} className="space-y-3.5">
-            {/* Identifier */}
+            {/* Mobile / Identifier */}
             <div>
               <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider mb-1">
-                Email or Mobile Number
+                WhatsApp Mobile <span className="text-rose-500">*</span>
               </label>
-              <div className="relative">
+              <div className="relative flex items-center">
+                <div className="absolute left-3 flex items-center gap-1 text-gray-500 font-bold text-xs select-none border-r border-gray-200 pr-2">
+                  <span>🇮🇳</span>
+                  <span className="text-gray-700">+91</span>
+                </div>
                 <input
-                  type="text"
+                  type="tel"
                   required
-                  placeholder="name@example.com or 9845012345"
+                  placeholder="98450 12345"
+                  maxLength={15}
                   value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-[#D5DFD1] bg-[#FDFEFC] text-xs font-semibold text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0C4E33]"
+                  onChange={(e) => setIdentifier(e.target.value.replace(/[^\d\s]/g, ""))}
+                  className="w-full pl-20 pr-9 py-2.5 rounded-xl border border-[#D5DFD1] bg-[#FDFEFC] text-xs font-semibold text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0C4E33] transition-all"
                 />
-                <Mail className="w-3.5 h-3.5 text-emerald-800/60 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Phone className="w-3.5 h-3.5 text-emerald-800/60 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
 
@@ -130,13 +162,13 @@ export default function LoginPage() {
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
-                  Password
+                  Password <span className="text-rose-500">*</span>
                 </label>
                 <a
                   href="#forgot"
                   onClick={(e) => {
                     e.preventDefault();
-                    toast("Password reset link sent to your email/phone.");
+                    toast("Password reset instructions sent to your registered mobile.");
                   }}
                   className="text-[11px] font-semibold text-[#0C4E33] hover:underline"
                 >
@@ -150,13 +182,13 @@ export default function LoginPage() {
                   placeholder="••••••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-[#D5DFD1] bg-[#FDFEFC] text-xs font-semibold text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0C4E33]"
+                  className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-[#D5DFD1] bg-[#FDFEFC] text-xs font-semibold text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#0C4E33] transition-all"
                 />
                 <Lock className="w-3.5 h-3.5 text-emerald-800/60 absolute left-3 top-1/2 -translate-y-1/2" />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 p-1"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 p-1 hover:text-gray-600"
                 >
                   {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 </button>
@@ -164,24 +196,30 @@ export default function LoginPage() {
             </div>
 
             {/* Remember Me */}
-            <label className="flex items-center gap-2 cursor-pointer pt-0.5">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-3.5 h-3.5 rounded text-[#07351F] focus:ring-[#07351F] border-gray-300"
-              />
-              <span className="text-[11px] text-gray-600 font-medium">Remember this device</span>
-            </label>
+            <div className="flex items-center justify-between pt-0.5">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded text-[#07351F] focus:ring-[#07351F] border-gray-300"
+                />
+                <span className="text-[11px] text-gray-600 font-medium">Remember this device</span>
+              </label>
+
+            </div>
 
             {/* Submit Button */}
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3 rounded-xl bg-[#07351F] hover:bg-[#052616] active:scale-[0.98] text-white font-bold text-xs tracking-wide shadow-md transition-all flex items-center justify-center gap-1.5"
+              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#07351F] via-[#0C4E33] to-[#0E583A] hover:from-[#052616] hover:to-[#0A432C] active:scale-[0.98] text-white font-bold text-xs tracking-wide shadow-md shadow-[#07351F]/15 transition-all flex items-center justify-center gap-1.5 mt-2"
             >
               {isSubmitting ? (
-                <span>Authenticating...</span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Authenticating...
+                </span>
               ) : (
                 <>
                   <span>Sign In</span>
@@ -190,6 +228,16 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          {/* Seller / Storefront Note */}
+          <div className="p-3 rounded-2xl bg-[#F6FAF4] border border-[#DEEADE] flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-[#0C4E33] flex items-center justify-center text-[#B5F456] shrink-0">
+              <Store className="w-3.5 h-3.5" />
+            </div>
+            <div className="text-[11px] text-gray-600 leading-snug">
+              <span className="font-bold text-[#07351F]">Breeder or Seller?</span> Sign in to access your verified storefront hub.
+            </div>
+          </div>
 
           {/* Switch to Register */}
           <div className="pt-2 border-t border-gray-100 text-center text-xs text-gray-500">
@@ -203,19 +251,19 @@ export default function LoginPage() {
       </div>
 
       {/* ========================================================================= */}
-      {/* DESKTOP VIEW (hidden lg:flex) - 100% UNTOUCHED ORIGINAL DESKTOP DESIGN    */}
+      {/* DESKTOP VIEW (hidden lg:flex) - Clean Split Login Matching Register      */}
       {/* ========================================================================= */}
       <div className="hidden lg:flex items-center justify-center py-8 lg:py-14 px-4 sm:px-6 lg:px-8">
         <div className="w-full max-w-6xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-            
-            {/* LEFT COLUMN: Premium Brand Showcase (Desktop Only) */}
+
+            {/* LEFT COLUMN: Premium Brand Showcase */}
             <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between bg-gradient-to-br from-[#07351F] via-[#0C4E33] to-[#0A3D28] rounded-[32px] p-8 xl:p-12 text-white relative overflow-hidden shadow-2xl border border-white/10">
-              {/* Ambient Lighting Orbs */}
+              {/* Ambient Glow Orbs */}
               <div className="absolute -top-24 -left-24 w-72 h-72 bg-[#B5F456]/15 rounded-full blur-3xl pointer-events-none" />
               <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-[#04A3E7]/15 rounded-full blur-3xl pointer-events-none" />
 
-              {/* Top Brand & Badge */}
+              {/* Top Section */}
               <div className="relative z-10 space-y-4">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-semibold text-[#B5F456] shadow-sm">
                   <Sparkles className="w-3.5 h-3.5" />
@@ -284,29 +332,13 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              {/* Bottom Testimonial */}
-              <div className="relative z-10 p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#B5F456] flex items-center justify-center text-[#07351F] font-bold text-sm shrink-0 shadow">
-                  AS
-                </div>
-                <div className="text-xs">
-                  <p className="text-white/90 italic line-clamp-2">
-                    &ldquo;Connecting directly with verified breeders without middleman markups was game changing for our family.&rdquo;
-                  </p>
-                  <div className="flex items-center gap-1.5 text-white/60 text-[10px] mt-0.5">
-                    <span className="font-semibold text-[#B5F456]">Dr. Ananya Sharma</span>
-                    <span>•</span>
-                    <span>Bangalore</span>
-                  </div>
-                </div>
-              </div>
 
             </div>
 
-            {/* RIGHT COLUMN: Modern High-Polish Sign-in Card (Desktop Only) */}
+            {/* RIGHT COLUMN: Modern High-Polish Sign-in Card */}
             <div className="w-full lg:col-span-6 xl:col-span-5 flex flex-col justify-center">
               <div className="bg-white rounded-3xl lg:rounded-[32px] border border-[#E4ECE0] shadow-[0_12px_40px_rgba(7,53,31,0.06)] p-6 sm:p-9 xl:p-10 space-y-6">
-                
+
                 {/* Desktop Header inside card */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
@@ -332,21 +364,26 @@ export default function LoginPage() {
 
                 {/* Login Form */}
                 <form onSubmit={handleLogin} className="space-y-4">
-                  {/* Identifier Input */}
+                  {/* Mobile Identifier Input */}
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                      Email or Mobile Number
+                      WhatsApp Mobile Number <span className="text-rose-500">*</span>
                     </label>
-                    <div className="relative">
+                    <div className="relative flex items-center">
+                      <div className="absolute left-3.5 flex items-center gap-1.5 text-gray-500 font-bold text-sm select-none border-r border-gray-200 pr-2.5">
+                        <span>🇮🇳</span>
+                        <span className="text-gray-700">+91</span>
+                      </div>
                       <input
-                        type="text"
+                        type="tel"
                         required
-                        placeholder="name@example.com or 9845012345"
+                        placeholder="98450 12345"
+                        maxLength={15}
                         value={identifier}
-                        onChange={(e) => setIdentifier(e.target.value)}
-                        className="w-full pl-10 pr-4 py-3.5 rounded-xl border border-[#D5DFD1] bg-[#FDFEFC] text-sm font-semibold text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-[#0C4E33] focus:border-transparent transition-all"
+                        onChange={(e) => setIdentifier(e.target.value.replace(/[^\d\s]/g, ""))}
+                        className="w-full pl-24 pr-10 py-3.5 rounded-xl border border-[#D5DFD1] bg-[#FDFEFC] text-sm font-semibold text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-[#0C4E33] focus:border-transparent transition-all"
                       />
-                      <Mail className="w-4 h-4 text-emerald-800/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Phone className="w-4 h-4 text-emerald-800/60 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
                   </div>
 
@@ -354,13 +391,13 @@ export default function LoginPage() {
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                        Password
+                        Password <span className="text-rose-500">*</span>
                       </label>
-                      <a 
-                        href="#forgot" 
+                      <a
+                        href="#forgot"
                         onClick={(e) => {
                           e.preventDefault();
-                          toast("Password reset instructions sent to your registered email or phone.");
+                          toast("Password reset instructions sent to your registered mobile.");
                         }}
                         className="text-xs font-semibold text-[#0C4E33] hover:text-[#07351F] hover:underline"
                       >
@@ -404,7 +441,7 @@ export default function LoginPage() {
                     </label>
                     <span className="text-[11px] text-muted-foreground flex items-center gap-1">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      Encrypted
+                      256-bit Encrypted
                     </span>
                   </div>
 
@@ -436,7 +473,7 @@ export default function LoginPage() {
                   <div className="text-xs">
                     <div className="font-bold text-[#07351F]">Are you a Breeder or Seller?</div>
                     <div className="text-muted-foreground text-[11px]">
-                      Single login allows switching seamlessly to your Seller Hub.
+                      Single login allows switching seamlessly to your verified Seller Hub.
                     </div>
                   </div>
                 </div>
@@ -444,8 +481,8 @@ export default function LoginPage() {
                 {/* Bottom Switch to Register */}
                 <div className="pt-2 border-t border-[#E7EFE4] text-center text-xs text-muted-foreground">
                   Don&apos;t have a Petora account yet?{" "}
-                  <Link 
-                    href="/auth/register" 
+                  <Link
+                    href="/auth/register"
                     className="font-bold text-[#0C4E33] hover:text-[#07351F] hover:underline inline-flex items-center gap-0.5 ml-1"
                   >
                     Create an account

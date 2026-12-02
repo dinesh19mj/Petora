@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { 
@@ -8,17 +8,30 @@ import {
   Compass, 
   Store, 
   MessageSquare, 
-  User as UserIcon 
+  User as UserIcon,
+  UserCheck
 } from "lucide-react";
+import { useAuthStore } from "@/stores/authStore";
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
+  const { user } = useAuthStore();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isLoggedIn = mounted && Boolean(user);
 
   const isHomeActive = pathname === "/";
   const isExploreActive = pathname.startsWith("/explore");
   const isSellerActive = pathname.startsWith("/seller");
   const isEnquiriesActive = pathname.startsWith("/account/enquiries");
-  const isAccountActive = pathname.startsWith("/auth") || (pathname.startsWith("/account") && !isEnquiriesActive);
+  const isAccountActive =
+    pathname.startsWith("/auth") ||
+    pathname.startsWith("/account/profile") ||
+    (pathname.startsWith("/account") && !isEnquiriesActive);
 
   return (
     <nav 
@@ -101,21 +114,29 @@ export default function MobileBottomNav() {
         <span className="text-[10px] mt-0.5 leading-none">Enquiries</span>
       </Link>
 
-      {/* 5. Account */}
+      {/* 5. Profile (when logged in) / Account (when logged out) */}
       <Link
-        href="/auth/login"
+        href={isLoggedIn ? "/account/profile" : "/auth/login"}
         className={`flex-1 flex flex-col items-center justify-center py-1 transition-all active:scale-95 ${
           isAccountActive
             ? "text-[#0C4E33] font-bold"
             : "text-gray-400 hover:text-gray-700 font-medium"
         }`}
       >
-        <div className={`p-1 rounded-xl transition-all ${isAccountActive ? "bg-[#EAF5E5]" : ""}`}>
-          <UserIcon className={`w-5 h-5 ${isAccountActive ? "stroke-[2.5] text-[#0C4E33]" : "stroke-[1.8]"}`} />
+        <div className={`p-1 rounded-xl relative transition-all ${isAccountActive ? "bg-[#EAF5E5]" : ""}`}>
+          {isLoggedIn ? (
+            <>
+              <UserCheck className={`w-5 h-5 ${isAccountActive ? "stroke-[2.5] text-[#0C4E33]" : "stroke-[1.9] text-[#0C4E33]"}`} />
+              <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[#16A34A] ring-1.5 ring-white" />
+            </>
+          ) : (
+            <UserIcon className={`w-5 h-5 ${isAccountActive ? "stroke-[2.5] text-[#0C4E33]" : "stroke-[1.8]"}`} />
+          )}
         </div>
-        <span className="text-[10px] mt-0.5 leading-none">Account</span>
+        <span className="text-[10px] mt-0.5 leading-none">
+          {isLoggedIn ? "Profile" : "Account"}
+        </span>
       </Link>
     </nav>
   );
 }
-

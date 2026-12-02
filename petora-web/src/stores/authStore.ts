@@ -11,6 +11,7 @@ interface AuthState {
   
   // Actions
   setAuth: (user: User, token: string, businesses?: BusinessProfile[]) => void;
+  updateUserAvatar: (avatarUrl: string | undefined) => void;
   setActiveBusiness: (business: BusinessProfile | null) => void;
   switchPortal: (portal: "CUSTOMER" | "SELLER" | "ADMIN") => void;
   logout: () => void;
@@ -34,9 +35,19 @@ export const useAuthStore = create<AuthState>()(
           token,
           userBusinesses: businesses,
           activeBusiness: businesses.length > 0 ? businesses[0] : null,
-          currentPortal: businesses.length > 0 ? "SELLER" : "CUSTOMER",
+          currentPortal:
+            user.role === "PLATFORM_ADMIN"
+              ? "ADMIN"
+              : businesses.length > 0
+              ? "SELLER"
+              : "CUSTOMER",
         });
       },
+
+      updateUserAvatar: (avatarUrl) =>
+        set((state) => ({
+          user: state.user ? { ...state.user, avatarUrl } : null,
+        })),
 
       setActiveBusiness: (business) => {
         if (typeof window !== "undefined" && business) {

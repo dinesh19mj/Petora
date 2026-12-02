@@ -21,25 +21,31 @@ import {
   Feather,
   FishSymbol,
   Leaf,
+  Package,
   Check,
   RotateCcw,
-  PhoneCall
+  PhoneCall,
+  Video
 } from "lucide-react";
 import ProductCard from "@/components/marketplace/ProductCard";
 import EnquiryModal from "@/components/marketplace/EnquiryModal";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
-import { MOCK_LISTINGS, CATEGORIES } from "@/lib/mockData";
+import { fetchListings } from "@/lib/api/listings";
+import { fetchCategories, DynamicCategory } from "@/lib/api/categories";
 import { Listing } from "@/types";
 import { formatCurrency } from "@/lib/utils";
 
-// Mobile category items with distinct colors and icons
-const MOBILE_CATEGORIES = [
-  { code: "ALL", name: "All", icon: Compass, color: "text-[#0B5D3B]", bg: "bg-[#EBF7F0]" },
-  { code: "PETS", name: "Pets", icon: Dog, color: "text-[#0B5D3B]", bg: "bg-[#EBF7F0]" },
-  { code: "BIRDS", name: "Birds", icon: Feather, color: "text-[#FF8A00]", bg: "bg-[#FFF6EB]" },
-  { code: "AQUATICS", name: "Aquatics", icon: FishSymbol, color: "text-[#04A3E7]", bg: "bg-[#E5F6FD]" },
-  { code: "PLANTS", name: "Plants", icon: Leaf, color: "text-[#16A34A]", bg: "bg-[#EFF9F2]" },
-];
+const CATEGORY_VISUAL_MAP: Record<
+  string,
+  { icon: React.ComponentType<{ className?: string }>; color: string; bg: string }
+> = {
+  ALL: { icon: Compass, color: "text-[#0B5D3B]", bg: "bg-[#EBF7F0]" },
+  PETS: { icon: Dog, color: "text-[#0B5D3B]", bg: "bg-[#EBF7F0]" },
+  BIRDS: { icon: Feather, color: "text-[#FF8A00]", bg: "bg-[#FFF6EB]" },
+  AQUATICS: { icon: FishSymbol, color: "text-[#04A3E7]", bg: "bg-[#E5F6FD]" },
+  PLANTS: { icon: Leaf, color: "text-[#16A34A]", bg: "bg-[#EFF9F2]" },
+  FOOD_ACCESSORIES: { icon: Package, color: "text-slate-700", bg: "bg-slate-100" },
+};
 
 function ExploreContent() {
   const searchParams = useSearchParams();
@@ -49,11 +55,61 @@ function ExploreContent() {
   const [onlyWholesale, setOnlyWholesale] = useState(false);
   const [sortBy, setSortBy] = useState<"NEWEST" | "PRICE_ASC" | "PRICE_DESC">("NEWEST");
   const [activeEnquiryListing, setActiveEnquiryListing] = useState<Listing | null>(null);
+  const [liveListings, setLiveListings] = useState<Listing[]>([]);
+  const [dynamicCategories, setDynamicCategories] = useState<DynamicCategory[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Mobile specific state
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [mobileFavorites, setMobileFavorites] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    Promise.all([
+      fetchListings().catch(() => []),
+      fetchCategories().catch(() => []),
+    ])
+      .then(([listingsData, categoriesData]) => {
+        if (!active) return;
+        setLiveListings(Array.isArray(listingsData) ? listingsData : []);
+        setDynamicCategories(Array.isArray(categoriesData) ? categoriesData : []);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const allListings = liveListings;
+
+  const categoryItems = useMemo(() => {
+    const dynamic = dynamicCategories.map((cat) => {
+      const style = CATEGORY_VISUAL_MAP[cat.code] || CATEGORY_VISUAL_MAP.FOOD_ACCESSORIES;
+      return {
+        code: cat.code,
+        name: cat.name,
+        fullName: cat.name,
+        icon: style.icon,
+        color: style.color,
+        bg: style.bg,
+      };
+    });
+    return [
+      {
+        code: "ALL",
+        name: "All",
+        fullName: "All Categories",
+        icon: Compass,
+        color: "text-[#0B5D3B]",
+        bg: "bg-[#EBF7F0]",
+      },
+      ...dynamic,
+    ];
+  }, [dynamicCategories]);
 
   useEffect(() => {
     const cat = searchParams.get("category");
@@ -65,21 +121,21 @@ function ExploreContent() {
   }, [searchParams]);
 
   const cities = useMemo(() => {
-    const list = Array.from(new Set(MOCK_LISTINGS.map((l) => l.city)));
+    const list = Array.from(new Set(allListings.map((l) => l.city)));
     return ["ALL", ...list];
-  }, []);
+  }, [allListings]);
 
   // Live count per category
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { ALL: MOCK_LISTINGS.length };
-    MOCK_LISTINGS.forEach((item) => {
+    const counts: Record<string, number> = { ALL: allListings.length };
+    allListings.forEach((item) => {
       counts[item.category] = (counts[item.category] || 0) + 1;
     });
     return counts;
-  }, []);
+  }, [allListings]);
 
   const filteredListings = useMemo(() => {
-    return MOCK_LISTINGS.filter((l) => {
+    return allListings.filter((l) => {
       const matchSearch =
         l.title.toLowerCase().includes(search.toLowerCase()) ||
         l.description.toLowerCase().includes(search.toLowerCase()) ||
@@ -94,7 +150,7 @@ function ExploreContent() {
       if (sortBy === "PRICE_DESC") return b.price - a.price;
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
-  }, [search, selectedCategory, selectedCity, onlyWholesale, sortBy]);
+  }, [allListings, search, selectedCategory, selectedCity, onlyWholesale, sortBy]);
 
   // Active filter count for mobile badge
   const activeFilterCount = useMemo(() => {
@@ -171,7 +227,7 @@ function ExploreContent() {
 
         {/* Visual Category Shelf with Icon Badges & Counts */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none -mx-3.5 px-3.5">
-          {MOBILE_CATEGORIES.map((cat) => {
+          {categoryItems.map((cat) => {
             const Icon = cat.icon;
             const isSelected = selectedCategory === cat.code;
             const count = categoryCounts[cat.code] || 0;
@@ -311,123 +367,111 @@ function ExploreContent() {
         {/* ========================================================================= */}
         {/* MOBILE LISTINGS: Grid View (2-Column) vs List View (1-Column Detailed)    */}
         {/* ========================================================================= */}
-        {filteredListings.length > 0 ? (
+        {isLoading ? (
+          <div className="grid grid-cols-2 gap-2.5">
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="h-60 rounded-2xl bg-white border border-[#E8EFE5] animate-pulse"
+              />
+            ))}
+          </div>
+        ) : filteredListings.length > 0 ? (
           viewMode === "grid" ? (
-            /* 2-Column Compact Grid */
+            /* Compact 2-Column Mobile Grid Cards */
             <div className="grid grid-cols-2 gap-2.5">
               {filteredListings.map((listing) => {
                 const isFav = mobileFavorites[listing.id];
                 return (
                   <div
                     key={listing.id}
-                    className="group bg-white rounded-2xl border border-[#E8EFE5] shadow-[0_2px_10px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col justify-between"
+                    className="group bg-white rounded-2xl border border-[#E4EDE2] shadow-[0_3px_12px_-6px_rgba(6,43,26,0.08)] overflow-hidden flex flex-col justify-between transition-all active:scale-[0.99]"
                   >
-                    {/* Image Container */}
-                    <div className="relative aspect-square w-full overflow-hidden bg-gray-100">
-                      <Link href={`/listings/${listing.id}`} className="block w-full h-full">
-                        <img
-                          src={listing.images[0] || "/showcase/golden.jpg"}
-                          alt={listing.title}
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                        />
-                      </Link>
+                    <div>
+                      {/* Clean Compact Photo */}
+                      <div className="relative aspect-[16/11] w-full overflow-hidden bg-[#F3F7F2]">
+                        <Link href={`/listings/${listing.id}`} className="block w-full h-full">
+                          <img
+                            src={listing.images[0] || "/showcase/golden.jpg"}
+                            alt={listing.title}
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                          />
+                        </Link>
 
-                      {/* Top Badges */}
-                      <div className="absolute top-2 left-2 flex flex-col gap-1 pointer-events-none">
-                        {listing.isFeatured && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500 text-white text-[9px] font-bold shadow-xs">
-                            <Sparkles className="w-2.5 h-2.5" />
-                            <span>Featured</span>
-                          </span>
-                        )}
-                        {listing.isWholesale && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#07351F] text-[#B5F456] text-[9px] font-bold shadow-xs">
-                            <Layers className="w-2.5 h-2.5" />
-                            <span>Wholesale</span>
-                          </span>
-                        )}
+                        <button
+                          onClick={(e) => toggleFavorite(listing.id, e)}
+                          className={`absolute top-1.5 right-1.5 w-6 h-6 rounded-full backdrop-blur-md flex items-center justify-center transition-all active:scale-90 ${
+                            isFav
+                              ? "bg-rose-500 text-white shadow-xs"
+                              : "bg-white/85 text-gray-600 shadow-2xs"
+                          }`}
+                          aria-label="Add to favorites"
+                        >
+                          <Heart className={`w-3 h-3 ${isFav ? "fill-white text-white" : ""}`} />
+                        </button>
                       </div>
 
-                      {/* Heart Favorite Button */}
-                      <button
-                        onClick={(e) => toggleFavorite(listing.id, e)}
-                        className={`absolute top-2 right-2 w-7 h-7 rounded-full backdrop-blur-md flex items-center justify-center transition-all ${
-                          isFav
-                            ? "bg-red-50 text-red-500 shadow-sm"
-                            : "bg-white/85 text-gray-600 shadow-xs"
-                        }`}
-                        aria-label="Add to favorites"
-                      >
-                        <Heart className={`w-3.5 h-3.5 ${isFav ? "fill-red-500 text-red-500" : ""}`} />
-                      </button>
-
-                      {/* Subcategory mini tag */}
-                      <div className="absolute bottom-1.5 left-1.5">
-                        <span className="px-1.5 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white text-[9px] font-semibold">
-                          {listing.subcategoryName}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Card Content */}
-                    <div className="p-2.5 flex flex-col flex-1 justify-between gap-2">
-                      <div className="space-y-1">
-                        {/* Seller & City */}
-                        <div className="flex items-center justify-between text-[10px] text-gray-500">
-                          <span className="truncate max-w-[90px] font-semibold text-gray-700 flex items-center gap-0.5">
-                            {listing.sellerBusinessName}
-                            {listing.sellerVerified && (
-                              <BadgeCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-                            )}
+                      {/* Compact Body */}
+                      <div className="p-2 space-y-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="px-1.5 py-0.5 rounded-md bg-[#EFF7EE] text-[#0C4E33] text-[9px] font-bold truncate max-w-[78%]">
+                            {listing.subcategoryName || listing.category}
                           </span>
-                          <span className="flex items-center text-gray-400 shrink-0">
-                            <MapPin className="w-2.5 h-2.5" />
-                            {listing.city}
-                          </span>
+                          {listing.videoUrl && (
+                            <Video className="w-2.5 h-2.5 text-amber-600 shrink-0" />
+                          )}
                         </div>
 
-                        {/* Title */}
-                        <Link href={`/listings/${listing.id}`}>
-                          <h3 className="font-bold text-xs text-gray-900 leading-snug line-clamp-2">
+                        <Link href={`/listings/${listing.id}`} className="block">
+                          <h3 className="font-display font-bold text-[11.5px] text-gray-900 leading-tight line-clamp-1">
                             {listing.title}
                           </h3>
                         </Link>
-                      </div>
 
-                      {/* Price & Enquire Button */}
-                      <div className="pt-2 border-t border-gray-100 flex items-center justify-between gap-1">
-                        <div>
-                          <div className="text-xs font-black text-[#07351F] leading-tight">
-                            {formatCurrency(listing.price)}
-                          </div>
-                          <div className="text-[9px] text-gray-400">/{listing.unitOfMeasure}</div>
+                        <div className="flex items-center gap-1 text-[9.5px] text-gray-500 truncate">
+                          <MapPin className="w-2.5 h-2.5 text-[#0C4E33] shrink-0" />
+                          <span className="truncate">{listing.city}</span>
                         </div>
-
-                        <button
-                          onClick={() => setActiveEnquiryListing(listing)}
-                          className="px-2.5 py-1.5 rounded-xl bg-[#07351F] active:bg-[#052616] text-white text-[11px] font-bold shadow-xs flex items-center gap-1"
-                        >
-                          <span>Enquire</span>
-                        </button>
                       </div>
+                    </div>
+
+                    {/* Compact Inline Price + Enquire Row */}
+                    <div className="px-2 pb-2 pt-1.5 border-t border-[#F0F5EE] flex items-center justify-between gap-1">
+                      <div className="min-w-0">
+                        <div className="font-display text-xs font-black text-[#062B1A] leading-none truncate">
+                          {formatCurrency(listing.price)}
+                        </div>
+                        {listing.unitOfMeasure && (
+                          <div className="text-[8.5px] font-medium text-gray-400 leading-tight mt-0.5 truncate">
+                            /{listing.unitOfMeasure}
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={() => setActiveEnquiryListing(listing)}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#062B1A] hover:bg-[#0C4E33] active:scale-95 text-[#B5F456] font-display text-[10px] font-extrabold shrink-0 transition-all"
+                      >
+                        Enquire
+                      </button>
                     </div>
                   </div>
                 );
               })}
             </div>
           ) : (
-            /* 1-Column Detailed Feed */
-            <div className="space-y-3">
+            /* Compact 1-Column Mobile List Cards */
+            <div className="space-y-2">
               {filteredListings.map((listing) => {
                 const isFav = mobileFavorites[listing.id];
                 return (
                   <div
                     key={listing.id}
-                    className="bg-white rounded-2xl border border-[#E8EFE5] p-3 shadow-xs flex gap-3 relative"
+                    className="bg-white rounded-2xl border border-[#E4EDE2] p-2 shadow-2xs flex gap-2.5 relative"
                   >
-                    {/* Media Thumbnail */}
-                    <div className="relative w-28 h-28 rounded-xl overflow-hidden shrink-0 bg-gray-100">
+                    {/* Compact Thumbnail */}
+                    <div className="relative w-20 h-20 rounded-xl overflow-hidden shrink-0 bg-[#F3F7F2]">
                       <Link href={`/listings/${listing.id}`} className="block w-full h-full">
                         <img
                           src={listing.images[0] || "/showcase/golden.jpg"}
@@ -436,72 +480,55 @@ function ExploreContent() {
                           loading="lazy"
                         />
                       </Link>
-                      
+
                       <button
                         onClick={(e) => toggleFavorite(listing.id, e)}
-                        className={`absolute top-1.5 right-1.5 w-6 h-6 rounded-full backdrop-blur-md flex items-center justify-center ${
-                          isFav ? "bg-red-50 text-red-500 shadow-sm" : "bg-white/80 text-gray-600"
+                        className={`absolute top-1 right-1 w-5 h-5 rounded-full backdrop-blur-md flex items-center justify-center active:scale-90 transition-all ${
+                          isFav ? "bg-rose-500 text-white" : "bg-white/85 text-gray-600"
                         }`}
                       >
-                        <Heart className={`w-3 h-3 ${isFav ? "fill-red-500 text-red-500" : ""}`} />
+                        <Heart className={`w-2.5 h-2.5 ${isFav ? "fill-white text-white" : ""}`} />
                       </button>
-
-                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] font-medium">
-                        {listing.subcategoryName}
-                      </span>
                     </div>
 
-                    {/* Details */}
+                    {/* Compact Details */}
                     <div className="flex-1 flex flex-col justify-between min-w-0">
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px] text-gray-500">
-                          <span className="font-semibold text-gray-800 flex items-center gap-1 truncate">
-                            {listing.sellerBusinessName}
-                            {listing.sellerVerified && (
-                              <BadgeCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-                            )}
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="px-1.5 py-0.5 rounded-md bg-[#EFF7EE] text-[#0C4E33] text-[9px] font-bold truncate">
+                            {listing.subcategoryName || listing.category}
                           </span>
-                          <span className="flex items-center text-gray-400 text-[10px] shrink-0">
-                            <MapPin className="w-2.5 h-2.5 mr-0.5" />
+                          <span className="inline-flex items-center gap-0.5 text-[9.5px] text-gray-500 font-medium shrink-0">
+                            <MapPin className="w-2.5 h-2.5 text-[#0C4E33]" />
                             {listing.city}
                           </span>
                         </div>
 
                         <Link href={`/listings/${listing.id}`}>
-                          <h3 className="font-bold text-xs text-gray-900 leading-snug line-clamp-2">
+                          <h3 className="font-display font-bold text-xs text-gray-900 leading-tight line-clamp-1">
                             {listing.title}
                           </h3>
                         </Link>
-
-                        {/* Attribute Pills */}
-                        <div className="flex flex-wrap gap-1 pt-0.5">
-                          {Object.entries(listing.attributes).slice(0, 2).map(([key, value]) => (
-                            <span key={key} className="text-[10px] px-1.5 py-0.5 rounded bg-gray-50 text-gray-600 border border-gray-100">
-                              {value}
-                            </span>
-                          ))}
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 flex items-center gap-0.5 font-medium">
-                            <ShieldCheck className="w-2.5 h-2.5" />
-                            Health Verified
-                          </span>
-                        </div>
                       </div>
 
                       {/* Price & CTA */}
-                      <div className="pt-2 flex items-center justify-between gap-2 border-t border-gray-100 mt-1">
-                        <div className="flex items-baseline gap-1">
-                          <span className="font-black text-sm text-[#07351F]">
+                      <div className="pt-1 flex items-center justify-between gap-2">
+                        <div className="flex items-baseline gap-0.5">
+                          <span className="font-display font-black text-xs text-[#062B1A]">
                             {formatCurrency(listing.price)}
                           </span>
-                          <span className="text-[10px] text-gray-400">/{listing.unitOfMeasure}</span>
+                          {listing.unitOfMeasure && (
+                            <span className="text-[9px] font-medium text-gray-400">
+                              /{listing.unitOfMeasure}
+                            </span>
+                          )}
                         </div>
 
                         <button
                           onClick={() => setActiveEnquiryListing(listing)}
-                          className="px-3 py-1.5 rounded-xl bg-[#07351F] text-white text-xs font-bold shadow-xs flex items-center gap-1"
+                          className="px-2.5 py-1 rounded-lg bg-[#062B1A] text-[#B5F456] font-display text-[10px] font-extrabold active:scale-95 transition-transform"
                         >
-                          <span>Enquire</span>
-                          <ArrowRight className="w-3 h-3" />
+                          Enquire
                         </button>
                       </div>
                     </div>
@@ -563,7 +590,7 @@ function ExploreContent() {
                   Category
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  {MOBILE_CATEGORIES.map((cat) => (
+                  {categoryItems.map((cat) => (
                     <button
                       key={cat.code}
                       onClick={() => setSelectedCategory(cat.code)}
@@ -767,7 +794,7 @@ function ExploreContent() {
             >
               All Categories
             </button>
-            {CATEGORIES.map((cat) => (
+            {dynamicCategories.map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.code)}

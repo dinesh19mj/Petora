@@ -1,49 +1,79 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Listing } from "@/types";
+import { formatCurrency } from "@/lib/utils";
 import {
   Search,
   MapPin,
   ArrowRight,
   Heart,
-  Star,
   MessageSquare,
   Store,
-  Layers,
-  Truck,
-  PawPrint,
-  Bird,
-  Fish,
-  Sprout,
-  Bone,
-  Wrench,
-  Compass,
-  Waves,
-  Sparkles,
   Dog,
   Feather,
   FishSymbol,
   Leaf
 } from "lucide-react";
+import { HeroAdBanner } from "./HeroAdBanner";
 
 interface MobileHomeViewProps {
-  onEnquire: (listing: {
-    id: string;
-    title: string;
-    price: string;
-    city: string;
-    sellerBusinessName: string;
-    images: string[];
-  }) => void;
+  listings: Listing[];
+  isLoading: boolean;
+  onEnquire: (listing: Listing) => void;
 }
 
-export default function MobileHomeView({ onEnquire }: MobileHomeViewProps) {
+const CATEGORY_BADGE_MAP: Record<string, { label: string; icon: string }> = {
+  PETS: { label: "Pets", icon: "🐾" },
+  BIRDS: { label: "Birds", icon: "🦜" },
+  AQUATICS: { label: "Aquatics", icon: "🐠" },
+  PLANTS: { label: "Plants", icon: "🌿" },
+  FOOD_ACCESSORIES: { label: "Supplies", icon: "📦" },
+};
+
+const EXPLORE_ARCH_CATEGORIES = [
+  { name: "Pets", href: "/explore?category=PETS", image: "/category/arch/pets.jpg" },
+  { name: "Birds", href: "/explore?category=BIRDS", image: "/category/arch/birds.jpg" },
+  { name: "Aquatics", href: "/explore?category=AQUATICS", image: "/category/arch/aquatics.jpg" },
+  { name: "Plants", href: "/explore?category=PLANTS", image: "/category/arch/plants.jpg" },
+  { name: "Equipment", href: "/explore?category=FOOD_ACCESSORIES&type=equipment", image: "/category/arch/equipment.jpg" },
+  { name: "Food", href: "/explore?category=FOOD_ACCESSORIES&type=food", image: "/category/arch/food.jpg" },
+  { name: "Delivery", href: "/delivery", image: "/category/arch/delivery.jpg" },
+];
+
+export default function MobileHomeView({ listings, isLoading, onEnquire }: MobileHomeViewProps) {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCity, setSelectedCity] = useState("All India");
   const [favorites, setFavorites] = useState<Record<string, boolean>>({});
+
+  const categoryCounts = useMemo(() => {
+    const counts = { PETS: 0, BIRDS: 0, AQUATICS: 0, PLANTS: 0 };
+    listings.forEach((l) => {
+      if (l.category in counts) {
+        counts[l.category as keyof typeof counts] += 1;
+      }
+    });
+    return counts;
+  }, [listings]);
+
+  const availableCities = useMemo(() => {
+    const set = new Set<string>();
+    listings.forEach((l) => {
+      if (l.city && l.city.trim()) set.add(l.city.trim());
+    });
+    return Array.from(set).sort();
+  }, [listings]);
+
+  const featuredListings = useMemo(() => {
+    const filtered =
+      selectedCity === "All India"
+        ? listings
+        : listings.filter((l) => l.city.toLowerCase() === selectedCity.toLowerCase());
+    return filtered.slice(0, 6);
+  }, [listings, selectedCity]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,121 +90,119 @@ export default function MobileHomeView({ onEnquire }: MobileHomeViewProps) {
   };
 
   return (
-    <div className="lg:hidden w-full bg-[#F6F8F2] min-h-screen pb-5 text-gray-900">
+    <div className="lg:hidden w-full bg-[#F6F8F2] min-h-screen pb-28 text-gray-900">
 
       {/* ========================================================
           1. MOBILE HERO CARD (Layout with Image Container + Pets, Aquatic Plants, Fish, Birds)
          ======================================================== */}
       <div className="bg-gradient-to-b from-[#07351F] via-[#0C4E33] to-[#126840] text-white pt-4 pb-10 px-4 rounded-b-[36px] shadow-[0_12px_30px_rgba(7,53,31,0.25)] relative overflow-hidden">
 
-        {/* Top Section: Text Content on Left + Rectangular Image Container on Right */}
-        <div className="flex items-center justify-between gap-3 mb-3.5">
+        {/* Top Section: Full-Width Promo / Live Advertisement Panel */}
+        <div className="mb-3.5 relative z-10">
+          <HeroAdBanner
+            variant="mobile"
+            fallback={
+              <Link
+                href="/explore"
+                className="block w-full relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#068B3A] via-[#0AA245] to-[#19B954] px-4 py-4 sm:px-5 sm:py-5 text-white shadow-[0_12px_28px_-8px_rgba(4,50,22,0.38)] border border-white/15 group"
+              >
+                {/* Decorative Ambient Glow & Concentric Rings (Bottom-Right) */}
+                <div className="absolute -top-10 -right-6 w-36 h-36 rounded-full bg-[#6BFF9B]/20 blur-2xl pointer-events-none" />
+                <div className="absolute -bottom-11 -right-4 w-36 h-36 rounded-full border border-dashed border-white/20 pointer-events-none" />
+                <div className="absolute -bottom-6 right-1 w-24 h-24 rounded-full border border-white/15 pointer-events-none" />
 
-          {/* Left Text */}
-          <div className="flex-1 min-w-0 space-y-1.5 z-10 pr-1">
-            {/* Live / Verified Badge */}
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/30 border border-[#B5F456]/40 text-[9.5px] font-extrabold uppercase text-[#B5F456] shadow-xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#B5F456] animate-pulse" />
-              <span>Verified Market</span>
-            </div>
+                <div className="relative z-10 flex items-center justify-between gap-3.5">
+                  {/* Left Copy & CTA */}
+                  <div className="flex-1 min-w-0 flex flex-col items-start">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 backdrop-blur-xs text-[9.5px] font-extrabold uppercase tracking-wider text-white/95">
+                      Verified Pet Marketplace
+                    </span>
 
-            {/* 2-Line Impact Headline */}
-            <h1 className="font-display text-[18px] sm:text-[20px] font-black text-white leading-[1.15] tracking-tight uppercase">
-              Discover Today.<br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#B5F456] to-[#8EE014]">
-                Love Tomorrow.
-              </span>
-            </h1>
+                    <h1 className="mt-2 font-display text-[18px] sm:text-[20px] font-black text-white leading-[1.15] tracking-tight">
+                      Discover Products for Your Passion
+                    </h1>
 
-            {/* Short 2-Line Subtitle */}
-            <p className="text-[10.5px] text-white/80 leading-snug font-medium line-clamp-2">
-              Verified breeders, aquarists &amp; nurseries across India.
-            </p>
-          </div>
+                    <p className="mt-1 text-[11.5px] text-white/85 font-medium leading-snug line-clamp-1">
+                      Pets, birds, aquatics, plants &amp; trusted sellers near you
+                    </p>
 
-          {/* Right Visual: Rectangular Visual Showcase (No Live Stock Tag, Clean Frame) */}
-          <div className="relative flex-shrink-0 z-10 self-center">
-            <div className="w-[126px] h-[96px] sm:w-[140px] sm:h-[104px] rounded-[20px] p-1 border-2 border-[#B5F456]/40 shadow-[0_8px_20px_rgba(0,0,0,0.35)] overflow-hidden bg-black/30 relative group">
-              <img
-                src="/showcase/betta-fish.jpg?v=5"
-                alt="Exotic Betta Fish"
-                className="w-full h-full object-cover object-center rounded-[16px] group-hover:scale-108 transition-transform duration-500"
-              />
-            </div>
-          </div>
+                    <span className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white text-[#073B20] font-display font-extrabold text-[11.5px] leading-none shadow-[0_4px_12px_rgba(0,0,0,0.12)] group-hover:bg-[#F3FFF6] transition-colors">
+                      <span>Explore Now</span>
+                      <ArrowRight className="w-3.5 h-3.5 stroke-[2.5] group-hover:translate-x-0.5 transition-transform" />
+                    </span>
+                  </div>
 
+                  {/* Right Glass Squircle Visual */}
+                  <div className="relative shrink-0 self-center">
+                    <div className="w-[84px] h-[84px] sm:w-[94px] sm:h-[94px] rounded-[22px] bg-white/15 border border-white/25 backdrop-blur-sm p-1.5 shadow-[0_8px_20px_rgba(0,0,0,0.14)] overflow-hidden">
+                      <img
+                        src="/showcase/betta-fish.jpg?v=5"
+                        alt="Exotic Betta Fish"
+                        className="w-full h-full object-cover object-center rounded-[16px] group-hover:scale-105 transition-transform duration-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            }
+          />
         </div>
 
-        {/* 2 Side-by-Side Action Buttons with Themed Colors */}
-        <div className="flex items-center gap-2 mb-3 z-10 relative">
-          <Link
-            href="/explore"
-            className="flex-1 py-2 px-3 rounded-full bg-[#B5F456] hover:bg-[#a8f03b] text-[#07351F] font-display font-black text-xs flex items-center justify-center gap-1.5 shadow-[0_4px_14px_rgba(181,244,86,0.35)] active:scale-95 transition-all"
-          >
-            <Compass className="w-3.5 h-3.5 text-[#07351F] stroke-[2.5]" />
-            <span>EXPLORE</span>
-          </Link>
-
-          <Link
-            href="/explore?category=AQUATICS"
-            className="flex-1 py-2 px-3 rounded-full bg-[#04A3E7] hover:bg-[#0284C7] text-white font-display font-black text-xs flex items-center justify-center gap-1.5 shadow-[0_4px_14px_rgba(4,163,231,0.35)] active:scale-95 transition-all"
-          >
-            <Waves className="w-3.5 h-3.5 text-white stroke-[2.5]" />
-            <span>AQUATICS</span>
-          </Link>
-        </div>
-
-        {/* Bottom Floating Stats / Categories Shelf (Theme-Colored Micro-Buttons) */}
-        <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-white/50 shadow-[0_6px_20px_rgba(0,0,0,0.12)] p-1.5 flex items-center gap-1.5 text-center z-10 relative">
-          {/* 1. Pets (Forest Green Theme) */}
+        {/* Bottom Hero Stats Bar (Minimal Translucent KPI Strip) */}
+        <div className="rounded-2xl bg-[#042314]/45 backdrop-blur-md border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] grid grid-cols-4 divide-x divide-white/10 overflow-hidden z-10 relative">
+          {/* 1. Pets */}
           <Link
             href="/explore?category=PETS"
-            className="flex-1 py-1.5 px-1 rounded-xl bg-[#EBF7F0] hover:bg-[#D9F2E2] border border-[#0B5D3B]/15 flex flex-col items-center group active:scale-95 transition-all"
+            className="py-2.5 px-1 flex flex-col items-center justify-center hover:bg-white/[0.06] active:bg-white/10 transition-colors group"
           >
-            <span className="text-[11.5px] font-black text-[#0B5D3B] flex items-center gap-1 leading-none">
-              <Dog className="w-3.5 h-3.5 text-[#0B5D3B] stroke-[2.4]" /> Pets
+            <span className="font-display font-black text-[15px] text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
+              {categoryCounts.PETS}
             </span>
-            <span className="text-[9.5px] font-black text-[#0B5D3B]/80 font-display mt-0.5 tracking-tight">
-              120+
+            <span className="mt-1.5 flex items-center gap-1 text-[10.5px] font-semibold text-white/80 leading-none tracking-tight">
+              <Dog className="w-3 h-3 text-[#B5F456] stroke-[2.4]" />
+              <span>Pets</span>
             </span>
           </Link>
 
-          {/* 2. Birds (Amber Gold Theme from Logo Bird) */}
+          {/* 2. Birds */}
           <Link
             href="/explore?category=BIRDS"
-            className="flex-1 py-1.5 px-1 rounded-xl bg-[#FFF6EB] hover:bg-[#FFE8CC] border border-[#FF8A00]/20 flex flex-col items-center group active:scale-95 transition-all"
+            className="py-2.5 px-1 flex flex-col items-center justify-center hover:bg-white/[0.06] active:bg-white/10 transition-colors group"
           >
-            <span className="text-[11.5px] font-black text-[#D97706] flex items-center gap-1 leading-none">
-              <Feather className="w-3.5 h-3.5 text-[#FF8A00] stroke-[2.4]" /> Birds
+            <span className="font-display font-black text-[15px] text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
+              {categoryCounts.BIRDS}
             </span>
-            <span className="text-[9.5px] font-black text-[#D97706]/80 font-display mt-0.5 tracking-tight">
-              85+
+            <span className="mt-1.5 flex items-center gap-1 text-[10.5px] font-semibold text-white/80 leading-none tracking-tight">
+              <Feather className="w-3 h-3 text-[#FBBF24] stroke-[2.4]" />
+              <span>Birds</span>
             </span>
           </Link>
 
-          {/* 3. Fish (Aqua Blue Theme from Logo Fish) */}
+          {/* 3. Fish */}
           <Link
             href="/explore?category=AQUATICS"
-            className="flex-1 py-1.5 px-1 rounded-xl bg-[#E5F6FD] hover:bg-[#CEF0FC] border border-[#04A3E7]/20 flex flex-col items-center group active:scale-95 transition-all"
+            className="py-2.5 px-1 flex flex-col items-center justify-center hover:bg-white/[0.06] active:bg-white/10 transition-colors group"
           >
-            <span className="text-[11.5px] font-black text-[#0284C7] flex items-center gap-1 leading-none">
-              <FishSymbol className="w-3.5 h-3.5 text-[#04A3E7] stroke-[2.4]" /> Fish
+            <span className="font-display font-black text-[15px] text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
+              {categoryCounts.AQUATICS}
             </span>
-            <span className="text-[9.5px] font-black text-[#0284C7]/80 font-display mt-0.5 tracking-tight">
-              150+
+            <span className="mt-1.5 flex items-center gap-1 text-[10.5px] font-semibold text-white/80 leading-none tracking-tight">
+              <FishSymbol className="w-3 h-3 text-[#38BDF8] stroke-[2.4]" />
+              <span>Fish</span>
             </span>
           </Link>
 
-          {/* 4. Plants (Emerald Leaf Green Theme from Logo Lotus) */}
+          {/* 4. Plants */}
           <Link
             href="/explore?category=PLANTS"
-            className="flex-1 py-1.5 px-1 rounded-xl bg-[#EFF9F2] hover:bg-[#DBF2E1] border border-[#16A34A]/20 flex flex-col items-center group active:scale-95 transition-all"
+            className="py-2.5 px-1 flex flex-col items-center justify-center hover:bg-white/[0.06] active:bg-white/10 transition-colors group"
           >
-            <span className="text-[11.5px] font-black text-[#15803D] flex items-center gap-1 leading-none">
-              <Leaf className="w-3.5 h-3.5 text-[#16A34A] stroke-[2.4]" /> Plants
+            <span className="font-display font-black text-[15px] text-white leading-none tracking-tight group-hover:scale-105 transition-transform">
+              {categoryCounts.PLANTS}
             </span>
-            <span className="text-[9.5px] font-black text-[#15803D]/80 font-display mt-0.5 tracking-tight">
-              90+
+            <span className="mt-1.5 flex items-center gap-1 text-[10.5px] font-semibold text-white/80 leading-none tracking-tight">
+              <Leaf className="w-3 h-3 text-[#4ADE80] stroke-[2.4]" />
+              <span>Plants</span>
             </span>
           </Link>
         </div>
@@ -210,26 +238,26 @@ export default function MobileHomeView({ onEnquire }: MobileHomeViewProps) {
             <select
               value={selectedCity}
               onChange={(e) => setSelectedCity(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-gray-700 focus:outline-hidden cursor-pointer"
+              className="bg-transparent text-xs font-semibold text-gray-700 focus:outline-hidden cursor-pointer max-w-[96px] truncate"
             >
               <option value="All India">All India</option>
-              <option value="Bangalore">Bangalore</option>
-              <option value="Chennai">Chennai</option>
-              <option value="Mumbai">Mumbai</option>
-              <option value="Delhi">Delhi</option>
-              <option value="Kochi">Kochi</option>
+              {availableCities.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
             </select>
           </div>
         </form>
       </div>
 
       {/* ========================================================
-          3. MOBILE CATEGORY GRID (Floating Frosted Capsule Cards)
+          3. MOBILE CATEGORY GRID (Pastel 3D Arch Cards)
          ======================================================== */}
-      <div className="px-4 pt-5">
+      <div className="px-4 pt-5 pb-3">
 
         {/* Section Header */}
-        <div className="flex items-center justify-between px-1 mb-3">
+        <div className="flex items-center justify-between px-1 mb-3.5">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#126840] animate-pulse" />
             <h2 className="font-display font-black text-sm text-[#0C4E33] tracking-tight">
@@ -245,149 +273,28 @@ export default function MobileHomeView({ onEnquire }: MobileHomeViewProps) {
           </Link>
         </div>
 
-        {/* Row 1: 4 Cinematic Floating Capsule Cards */}
-        <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
-
-          {/* 1. Pets (Hero Forest Green Capsule) */}
-          <Link
-            href="/explore?category=PETS"
-            className="relative aspect-[1/1.24] rounded-[22px] overflow-hidden shadow-[0_10px_24px_-4px_rgba(12,78,51,0.22)] border border-[#B8DCBA] group active:scale-95 transition-all duration-200"
-          >
-            <img
-              src="/category/pets.png"
-              alt="Pets"
-              className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-
-            {/* Top-Right Micro Accent */}
-            <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-black/30 backdrop-blur-md border border-white/30 flex items-center justify-center">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#9AE624]" />
-            </div>
-
-            {/* Bottom Floating Pill Dock */}
-            <div className="absolute bottom-1.5 inset-x-1 py-1.5 px-0.5 rounded-full bg-gradient-to-r from-[#0C4E33] to-[#14603B] text-white border border-[#9AE624]/40 shadow-[0_4px_14px_rgba(12,78,51,0.5)] flex items-center justify-center gap-1">
-              <PawPrint className="w-3.5 h-3.5 text-[#9AE624] stroke-[2.4] flex-shrink-0" />
-              <span className="font-display font-extrabold text-[11px] leading-none tracking-tight">Pets</span>
-            </div>
-          </Link>
-
-          {/* 2. Birds (Frosted Glass Pill) */}
-          <Link
-            href="/explore?category=BIRDS"
-            className="relative aspect-[1/1.24] rounded-[22px] overflow-hidden shadow-[0_6px_20px_-4px_rgba(0,0,0,0.12)] border border-white/80 group active:scale-95 transition-all duration-200"
-          >
-            <img
-              src="/category/birds.png"
-              alt="Birds"
-              className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-
-            {/* Bottom Floating Pill Dock */}
-            <div className="absolute bottom-1.5 inset-x-1 py-1.5 px-0.5 rounded-full bg-white/95 backdrop-blur-md text-[#0C4E33] border border-white/60 shadow-[0_4px_14px_rgba(0,0,0,0.15)] flex items-center justify-center gap-1">
-              <Bird className="w-3.5 h-3.5 text-[#0C4E33] stroke-[2.4] flex-shrink-0" />
-              <span className="font-display font-extrabold text-[11px] leading-none tracking-tight">Birds</span>
-            </div>
-          </Link>
-
-          {/* 3. Aquatics (Frosted Glass Pill) */}
-          <Link
-            href="/explore?category=AQUATICS"
-            className="relative aspect-[1/1.24] rounded-[22px] overflow-hidden shadow-[0_6px_20px_-4px_rgba(0,0,0,0.12)] border border-white/80 group active:scale-95 transition-all duration-200"
-          >
-            <img
-              src="/category/aquatics.png"
-              alt="Aquatics"
-              className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-
-            {/* Bottom Floating Pill Dock */}
-            <div className="absolute bottom-1.5 inset-x-1 py-1.5 px-0.5 rounded-full bg-white/95 backdrop-blur-md text-[#0369A1] border border-white/60 shadow-[0_4px_14px_rgba(0,0,0,0.15)] flex items-center justify-center gap-1">
-              <Fish className="w-3.5 h-3.5 text-[#0284C7] stroke-[2.4] flex-shrink-0" />
-              <span className="font-display font-extrabold text-[10px] sm:text-[10.5px] leading-none tracking-tight">Aquatics</span>
-            </div>
-          </Link>
-
-          {/* 4. Plants (Frosted Glass Pill) */}
-          <Link
-            href="/explore?category=PLANTS"
-            className="relative aspect-[1/1.24] rounded-[22px] overflow-hidden shadow-[0_6px_20px_-4px_rgba(0,0,0,0.12)] border border-white/80 group active:scale-95 transition-all duration-200"
-          >
-            <img
-              src="/showcase/lotus.jpg?v=3"
-              alt="Plants"
-              className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-
-            {/* Bottom Floating Pill Dock */}
-            <div className="absolute bottom-1.5 inset-x-1 py-1.5 px-0.5 rounded-full bg-white/95 backdrop-blur-md text-[#166534] border border-white/60 shadow-[0_4px_14px_rgba(0,0,0,0.15)] flex items-center justify-center gap-1">
-              <Sprout className="w-3.5 h-3.5 text-[#16A34A] stroke-[2.4] flex-shrink-0" />
-              <span className="font-display font-extrabold text-[11px] leading-none tracking-tight">Plants</span>
-            </div>
-          </Link>
-
-        </div>
-
-        {/* Row 2: 3 Wider Floating Glass Cards */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-2.5 mt-2.5">
-
-          {/* Equipment */}
-          <Link
-            href="/explore?category=FOOD_ACCESSORIES&type=equipment"
-            className="relative h-20 rounded-[20px] overflow-hidden shadow-[0_6px_20px_-4px_rgba(0,0,0,0.1)] border border-white/80 group active:scale-95 transition-all duration-200"
-          >
-            <img
-              src="/showcase/equipment.jpg?v=3"
-              alt="Equipment"
-              className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none" />
-
-            <div className="absolute bottom-1.5 inset-x-1.5 py-1.5 px-1.5 rounded-full bg-white/95 backdrop-blur-md text-[#0C4E33] border border-white/60 shadow-sm flex items-center justify-center gap-1.5">
-              <Wrench className="w-3.5 h-3.5 text-[#0C4E33] stroke-[2.2] flex-shrink-0" />
-              <span className="font-display font-extrabold text-[11px] leading-none tracking-tight">Equipment</span>
-            </div>
-          </Link>
-
-          {/* Food */}
-          <Link
-            href="/explore?category=FOOD_ACCESSORIES&type=food"
-            className="relative h-20 rounded-[20px] overflow-hidden shadow-[0_6px_20px_-4px_rgba(0,0,0,0.1)] border border-white/80 group active:scale-95 transition-all duration-200"
-          >
-            <img
-              src="/showcase/food.jpg?v=3"
-              alt="Food"
-              className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none" />
-
-            <div className="absolute bottom-1.5 inset-x-1.5 py-1.5 px-1.5 rounded-full bg-white/95 backdrop-blur-md text-[#D97706] border border-white/60 shadow-sm flex items-center justify-center gap-1.5">
-              <Bone className="w-3.5 h-3.5 text-[#D97706] stroke-[2.2] flex-shrink-0" />
-              <span className="font-display font-extrabold text-[11px] leading-none tracking-tight text-gray-900">Food</span>
-            </div>
-          </Link>
-
-          {/* Delivery Services */}
-          <Link
-            href="/delivery"
-            className="relative h-20 rounded-[20px] overflow-hidden shadow-[0_6px_20px_-4px_rgba(0,0,0,0.1)] border border-white/80 group active:scale-95 transition-all duration-200"
-          >
-            <img
-              src="/showcase/delivery-van.jpg?v=3"
-              alt="Delivery Services"
-              className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none" />
-
-            <div className="absolute bottom-1.5 inset-x-1.5 py-1.5 px-1 rounded-full bg-white/95 backdrop-blur-md text-[#0C4E33] border border-white/60 shadow-sm flex items-center justify-center gap-1">
-              <Truck className="w-3.5 h-3.5 text-[#0C4E33] stroke-[2.2] flex-shrink-0" />
-              <span className="font-display font-extrabold text-[10.5px] leading-none tracking-tight">Delivery</span>
-            </div>
-          </Link>
-
+        {/* Single-Line Horizontal Scrollable Squircle Cards (4 visible per row) */}
+        <div className="flex items-start gap-3 sm:gap-4 overflow-x-auto scrollbar-none pb-1.5 snap-x snap-mandatory">
+          {EXPLORE_ARCH_CATEGORIES.map((cat) => (
+            <Link
+              key={cat.name}
+              href={cat.href}
+              className="w-[calc((100%-2.25rem)/4)] sm:w-[calc((100%-3rem)/4)] flex-shrink-0 snap-start flex flex-col items-center group active:scale-95 transition-transform duration-200"
+            >
+              <div className="w-full aspect-square rounded-[24px] bg-white p-[3px] ring-1 ring-black/[0.06] shadow-[0_8px_18px_-6px_rgba(12,78,51,0.16)]">
+                <div className="w-full h-full rounded-[21px] overflow-hidden">
+                  <img
+                    src={cat.image}
+                    alt={cat.name}
+                    className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+              </div>
+              <span className="mt-2 text-center font-display font-bold text-[12px] sm:text-[13px] leading-[1.2] text-[#113128] tracking-tight whitespace-nowrap">
+                {cat.name}
+              </span>
+            </Link>
+          ))}
         </div>
 
       </div>
@@ -412,128 +319,104 @@ export default function MobileHomeView({ onEnquire }: MobileHomeViewProps) {
           </Link>
         </div>
 
-        {/* 2-Column Product Grid */}
-        <div className="grid grid-cols-2 gap-3">
-
-          {/* Card 1: Golden Retriever Puppies */}
-          <div className="bg-white rounded-2xl border border-gray-200/80 shadow-2xs flex flex-col overflow-hidden">
-            <div className="relative aspect-[4/3] w-full overflow-hidden bg-gray-100">
-              <img
-                src="/showcase/golden.jpg"
-                alt="Golden Retriever Puppies"
-                className="w-full h-full object-cover"
+        {/* 2-Column Dynamic Product Grid */}
+        {isLoading ? (
+          <div className="grid grid-cols-2 gap-3">
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="h-56 rounded-2xl bg-white border border-gray-200/80 animate-pulse"
               />
-              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-gray-800 text-[10px] font-bold shadow-2xs flex items-center gap-0.5">
-                <span>🐾</span>
-                <span>Pets</span>
-              </span>
-              <button
-                type="button"
-                onClick={(e) => toggleFav("golden", e)}
-                className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/80 flex items-center justify-center text-gray-700"
-              >
-                <Heart className={`w-3 h-3 ${favorites["golden"] ? "fill-red-500 text-red-500" : ""}`} />
-              </button>
-            </div>
-
-            <div className="p-2.5 flex flex-col flex-1 justify-between gap-2">
-              <div className="space-y-0.5">
-                <h3 className="font-display font-bold text-xs text-gray-900 line-clamp-1">
-                  Golden Retriever Puppies
-                </h3>
-                <div className="font-display font-black text-xs text-[#0C4E33]">
-                  ₹28,000
-                </div>
-                <div className="flex items-center justify-between text-[10px] text-gray-500 pt-0.5">
-                  <span className="flex items-center gap-0.5 truncate max-w-[80px]">
-                    <MapPin className="w-2.5 h-2.5 text-gray-400" />
-                    <span>Bengaluru, KA</span>
-                  </span>
-                  <span className="flex items-center gap-0.5 font-semibold text-gray-700">
-                    <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
-                    4.9 (126)
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onEnquire({
-                  id: "card-1",
-                  title: "Golden Retriever Puppies",
-                  price: "₹28,000",
-                  city: "Bengaluru, KA",
-                  sellerBusinessName: "Verified Breeder Partner",
-                  images: ["/showcase/golden.jpg"]
-                })}
-                className="w-full py-1 px-2 rounded-full bg-[#EAF5E5] hover:bg-[#dcefd5] text-[#0C4E33] border border-[#CCE8C4] text-[11px] font-bold flex items-center justify-center gap-1 shadow-2xs"
-              >
-                <MessageSquare className="w-3 h-3" />
-                <span>Enquire Now</span>
-              </button>
-            </div>
+            ))}
           </div>
-
-          {/* Card 2: Clownfish (Pair) */}
-          <div className="bg-white rounded-2xl border border-gray-200/80 shadow-2xs flex flex-col overflow-hidden">
-            <div className="relative aspect-[4/3] w-full overflow-hidden bg-gray-100">
-              <img
-                src="/showcase/clownfish.jpg"
-                alt="Clownfish (Pair)"
-                className="w-full h-full object-cover"
-              />
-              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-gray-800 text-[10px] font-bold shadow-2xs flex items-center gap-0.5">
-                <span>🐠</span>
-                <span>Aquatics</span>
-              </span>
-              <button
-                type="button"
-                onClick={(e) => toggleFav("clownfish", e)}
-                className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/80 flex items-center justify-center text-gray-700"
-              >
-                <Heart className={`w-3 h-3 ${favorites["clownfish"] ? "fill-red-500 text-red-500" : ""}`} />
-              </button>
+        ) : featuredListings.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-[#DCE8D8] p-6 text-center space-y-2">
+            <div className="font-display font-black text-sm text-[#062B1A]">
+              No live listings yet
             </div>
-
-            <div className="p-2.5 flex flex-col flex-1 justify-between gap-2">
-              <div className="space-y-0.5">
-                <h3 className="font-display font-bold text-xs text-gray-900 line-clamp-1">
-                  Clownfish (Pair)
-                </h3>
-                <div className="font-display font-black text-xs text-[#0C4E33]">
-                  ₹3,200
-                </div>
-                <div className="flex items-center justify-between text-[10px] text-gray-500 pt-0.5">
-                  <span className="flex items-center gap-0.5 truncate max-w-[80px]">
-                    <MapPin className="w-2.5 h-2.5 text-gray-400" />
-                    <span>Kochi, KL</span>
-                  </span>
-                  <span className="flex items-center gap-0.5 font-semibold text-gray-700">
-                    <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
-                    4.7 (98)
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onEnquire({
-                  id: "card-3",
-                  title: "Clownfish (Pair)",
-                  price: "₹3,200",
-                  city: "Kochi, KL",
-                  sellerBusinessName: "Ocean Reef Hatcheries",
-                  images: ["/showcase/clownfish.jpg"]
-                })}
-                className="w-full py-1 px-2 rounded-full bg-[#EAF5E5] hover:bg-[#dcefd5] text-[#0C4E33] border border-[#CCE8C4] text-[11px] font-bold flex items-center justify-center gap-1 shadow-2xs"
-              >
-                <MessageSquare className="w-3 h-3" />
-                <span>Enquire Now</span>
-              </button>
-            </div>
+            <p className="text-xs text-gray-500">
+              Publish your first listing to appear on Petora&apos;s home feed.
+            </p>
+            <Link
+              href="/seller/listings/new"
+              className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[#062B1A] text-[#B5F456] text-xs font-extrabold"
+            >
+              <span>Publish Listing</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            {featuredListings.map((item) => {
+              const badge = CATEGORY_BADGE_MAP[item.category] || { label: item.category, icon: "✨" };
+              const coverImg = item.images?.[0] || "/showcase/golden.jpg";
+              return (
+                <div
+                  key={item.id}
+                  className="bg-white rounded-2xl border border-gray-200/80 shadow-2xs flex flex-col overflow-hidden"
+                >
+                  <Link
+                    href={`/listings/${item.id}`}
+                    className="relative aspect-[4/3] w-full overflow-hidden bg-gray-100 block"
+                  >
+                    <img
+                      src={coverImg}
+                      alt={item.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-gray-800 text-[10px] font-bold shadow-2xs flex items-center gap-0.5">
+                      <span>{badge.icon}</span>
+                      <span>{badge.label}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => toggleFav(item.id, e)}
+                      className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/80 flex items-center justify-center text-gray-700"
+                    >
+                      <Heart
+                        className={`w-3 h-3 ${favorites[item.id] ? "fill-red-500 text-red-500" : ""}`}
+                      />
+                    </button>
+                  </Link>
 
-        </div>
+                  <div className="p-2.5 flex flex-col flex-1 justify-between gap-2">
+                    <Link href={`/listings/${item.id}`} className="space-y-0.5 block">
+                      <h3 className="font-display font-bold text-xs text-gray-900 line-clamp-1">
+                        {item.title}
+                      </h3>
+                      <div className="font-display font-black text-xs text-[#0C4E33]">
+                        {formatCurrency(item.price)}
+                        {item.unitOfMeasure ? (
+                          <span className="text-[9.5px] font-semibold text-gray-400">
+                            {" "}/ {item.unitOfMeasure}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-gray-500 pt-0.5">
+                        <span className="flex items-center gap-0.5 truncate max-w-[110px]">
+                          <MapPin className="w-2.5 h-2.5 text-gray-400 shrink-0" />
+                          <span className="truncate">
+                            {item.city}
+                            {item.state ? `, ${item.state}` : ""}
+                          </span>
+                        </span>
+                      </div>
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => onEnquire(item)}
+                      className="w-full py-1 px-2 rounded-full bg-[#EAF5E5] hover:bg-[#dcefd5] text-[#0C4E33] border border-[#CCE8C4] text-[11px] font-bold flex items-center justify-center gap-1 shadow-2xs"
+                    >
+                      <MessageSquare className="w-3 h-3" />
+                      <span>Enquire Now</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
       </div>
 
@@ -542,7 +425,7 @@ export default function MobileHomeView({ onEnquire }: MobileHomeViewProps) {
          ======================================================== */}
       <div className="px-4 pt-4">
         <Link
-          href="/seller/onboarding"
+          href="/auth/register?role=SELLER"
           className="bg-gradient-to-r from-[#0C4E33] to-[#126840] rounded-2xl p-3.5 text-white flex items-center justify-between gap-2 shadow-sm"
         >
           <div className="flex items-center gap-3">
